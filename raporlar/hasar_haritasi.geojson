@@ -1,0 +1,883 @@
+{
+  "type": "FeatureCollection",
+  "metadata": {
+    "kurum": "Ankara Buyuksehir Belediyesi - Akilli Yol Hasar Tespit ve CBS Sistemi",
+    "uretim_zamani": "2026-11-17 06:52:14",
+    "toplam_hasar": 28,
+    "maliyet_ozeti": {
+      "toplam_onaranacak_alan_m2": 3.1,
+      "toplam_gereken_asfalt_kg": 645.6,
+      "toplam_tahmini_maliyet_tl": 66043.6
+    }
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "id": 1,
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          32.855721,
+          39.931953
+        ]
+      },
+      "properties": {
+        "id": 1,
+        "tur": "Cukur",
+        "siddet": "Orta",
+        "renk": "#f97316",
+        "guven": "%34",
+        "guven_skoru": 0.3362,
+        "alan_orani_yuzde": 0.163,
+        "kare_no": 429,
+        "zaman": "2026-11-17 06:51:38",
+        "konum_aciklama": "Ankara / Kızılay - Atatürk Bulvarı",
+        "hiz_kmh": 40.4,
+        "onarim_durumu": "Beklemede",
+        "ekip_notu": "",
+        "kanit_dosyasi": "kanitlar/cukur_001_kare_0429.jpg",
+        "alan_m2": 0.099,
+        "gereken_asfalt_kg": 15.1,
+        "tahmini_maliyet_tl": 1729.35,
+        "sla_suresi": "Oncelikli Bakim (72 Saat)"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": 2,
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          32.861872,
+          39.903328
+        ]
+      },
+      "properties": {
+        "id": 2,
+        "tur": "Cukur",
+        "siddet": "Orta",
+        "renk": "#f97316",
+        "guven": "%38",
+        "guven_skoru": 0.3815,
+        "alan_orani_yuzde": 0.16,
+        "kare_no": 529,
+        "zaman": "2026-11-17 06:51:41",
+        "konum_aciklama": "Ankara / Çankaya - Cinnah Caddesi",
+        "hiz_kmh": 45.2,
+        "onarim_durumu": "Beklemede",
+        "ekip_notu": "",
+        "kanit_dosyasi": "kanitlar/cukur_002_kare_0529.jpg",
+        "alan_m2": 0.08,
+        "gereken_asfalt_kg": 12.2,
+        "tahmini_maliyet_tl": 1675.7,
+        "sla_suresi": "Oncelikli Bakim (72 Saat)"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": 3,
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          32.860985,
+          39.906904
+        ]
+      },
+      "properties": {
+        "id": 3,
+        "tur": "Cukur",
+        "siddet": "Buyuk",
+        "renk": "#ef4444",
+        "guven": "%51",
+        "guven_skoru": 0.5089,
+        "alan_orani_yuzde": 0.59,
+        "kare_no": 661,
+        "zaman": "2026-11-17 06:51:44",
+        "konum_aciklama": "Ankara / Çankaya - Cinnah Caddesi",
+        "hiz_kmh": 46.4,
+        "onarim_durumu": "Beklemede",
+        "ekip_notu": "",
+        "kanit_dosyasi": "kanitlar/cukur_003_kare_0661.jpg",
+        "alan_m2": 0.264,
+        "gereken_asfalt_kg": 68.2,
+        "tahmini_maliyet_tl": 4461.7,
+        "sla_suresi": "Acil Mudahele (24 Saat)"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": 4,
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          32.860933,
+          39.907111
+        ]
+      },
+      "properties": {
+        "id": 4,
+        "tur": "Cukur",
+        "siddet": "Buyuk",
+        "renk": "#ef4444",
+        "guven": "%54",
+        "guven_skoru": 0.535,
+        "alan_orani_yuzde": 0.299,
+        "kare_no": 685,
+        "zaman": "2026-11-17 06:51:44",
+        "konum_aciklama": "Ankara / Çankaya - Cinnah Caddesi",
+        "hiz_kmh": 40.4,
+        "onarim_durumu": "Beklemede",
+        "ekip_notu": "",
+        "kanit_dosyasi": "kanitlar/cukur_004_kare_0685.jpg",
+        "alan_m2": 0.161,
+        "gereken_asfalt_kg": 41.6,
+        "tahmini_maliyet_tl": 3969.6,
+        "sla_suresi": "Acil Mudahele (24 Saat)"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": 5,
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          32.860867,
+          39.907377
+        ]
+      },
+      "properties": {
+        "id": 5,
+        "tur": "Cukur",
+        "siddet": "Orta",
+        "renk": "#f97316",
+        "guven": "%42",
+        "guven_skoru": 0.4215,
+        "alan_orani_yuzde": 0.095,
+        "kare_no": 662,
+        "zaman": "2026-11-17 06:51:45",
+        "konum_aciklama": "Ankara / Çankaya - Cinnah Caddesi",
+        "hiz_kmh": 45.8,
+        "onarim_durumu": "Beklemede",
+        "ekip_notu": "",
+        "kanit_dosyasi": "kanitlar/cukur_005_kare_0662.jpg",
+        "alan_m2": 0.04,
+        "gereken_asfalt_kg": 6.1,
+        "tahmini_maliyet_tl": 1562.85,
+        "sla_suresi": "Oncelikli Bakim (72 Saat)"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": 6,
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          32.860794,
+          39.907673
+        ]
+      },
+      "properties": {
+        "id": 6,
+        "tur": "Cukur",
+        "siddet": "Orta",
+        "renk": "#f97316",
+        "guven": "%43",
+        "guven_skoru": 0.4297,
+        "alan_orani_yuzde": 0.198,
+        "kare_no": 673,
+        "zaman": "2026-11-17 06:51:45",
+        "konum_aciklama": "Ankara / Çankaya - Cinnah Caddesi",
+        "hiz_kmh": 41.6,
+        "onarim_durumu": "Beklemede",
+        "ekip_notu": "",
+        "kanit_dosyasi": "kanitlar/cukur_006_kare_0673.jpg",
+        "alan_m2": 0.091,
+        "gereken_asfalt_kg": 13.9,
+        "tahmini_maliyet_tl": 1707.15,
+        "sla_suresi": "Oncelikli Bakim (72 Saat)"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": 7,
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          32.860721,
+          39.907968
+        ]
+      },
+      "properties": {
+        "id": 7,
+        "tur": "Cukur",
+        "siddet": "Buyuk",
+        "renk": "#ef4444",
+        "guven": "%59",
+        "guven_skoru": 0.5885,
+        "alan_orani_yuzde": 0.384,
+        "kare_no": 709,
+        "zaman": "2026-11-17 06:51:45",
+        "konum_aciklama": "Ankara / Çankaya - Cinnah Caddesi",
+        "hiz_kmh": 47.6,
+        "onarim_durumu": "Beklemede",
+        "ekip_notu": "",
+        "kanit_dosyasi": "kanitlar/cukur_007_kare_0709.jpg",
+        "alan_m2": 0.196,
+        "gereken_asfalt_kg": 50.7,
+        "tahmini_maliyet_tl": 4137.95,
+        "sla_suresi": "Acil Mudahele (24 Saat)"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": 8,
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          32.860325,
+          39.909564
+        ]
+      },
+      "properties": {
+        "id": 8,
+        "tur": "Cukur",
+        "siddet": "Orta",
+        "renk": "#f97316",
+        "guven": "%61",
+        "guven_skoru": 0.606,
+        "alan_orani_yuzde": 0.305,
+        "kare_no": 743,
+        "zaman": "2026-11-17 06:51:47",
+        "konum_aciklama": "Ankara / Çankaya - Cinnah Caddesi",
+        "hiz_kmh": 39.2,
+        "onarim_durumu": "Beklemede",
+        "ekip_notu": "",
+        "kanit_dosyasi": "kanitlar/cukur_008_kare_0743.jpg",
+        "alan_m2": 0.132,
+        "gereken_asfalt_kg": 20.2,
+        "tahmini_maliyet_tl": 1823.7,
+        "sla_suresi": "Oncelikli Bakim (72 Saat)"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": 9,
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          32.860207,
+          39.910037
+        ]
+      },
+      "properties": {
+        "id": 9,
+        "tur": "Cukur",
+        "siddet": "Kucuk",
+        "renk": "#eab308",
+        "guven": "%35",
+        "guven_skoru": 0.3513,
+        "alan_orani_yuzde": 0.118,
+        "kare_no": 749,
+        "zaman": "2026-11-17 06:51:47",
+        "konum_aciklama": "Ankara / Çankaya - Cinnah Caddesi",
+        "hiz_kmh": 38.6,
+        "onarim_durumu": "Beklemede",
+        "ekip_notu": "",
+        "kanit_dosyasi": "kanitlar/cukur_009_kare_0749.jpg",
+        "alan_m2": 0.058,
+        "gereken_asfalt_kg": 5.0,
+        "tahmini_maliyet_tl": 742.5,
+        "sla_suresi": "Planli Bakim (7 Gun)"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": 10,
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          32.860009,
+          39.910835
+        ]
+      },
+      "properties": {
+        "id": 10,
+        "tur": "Cukur",
+        "siddet": "Orta",
+        "renk": "#f97316",
+        "guven": "%63",
+        "guven_skoru": 0.6321,
+        "alan_orani_yuzde": 0.289,
+        "kare_no": 792,
+        "zaman": "2026-11-17 06:51:48",
+        "konum_aciklama": "Ankara / Çankaya - Cinnah Caddesi",
+        "hiz_kmh": 44.6,
+        "onarim_durumu": "Beklemede",
+        "ekip_notu": "",
+        "kanit_dosyasi": "kanitlar/cukur_010_kare_0792.jpg",
+        "alan_m2": 0.144,
+        "gereken_asfalt_kg": 22.0,
+        "tahmini_maliyet_tl": 1857.0,
+        "sla_suresi": "Oncelikli Bakim (72 Saat)"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": 11,
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          32.859863,
+          39.911426
+        ]
+      },
+      "properties": {
+        "id": 11,
+        "tur": "Cukur",
+        "siddet": "Orta",
+        "renk": "#f97316",
+        "guven": "%33",
+        "guven_skoru": 0.3266,
+        "alan_orani_yuzde": 0.164,
+        "kare_no": 803,
+        "zaman": "2026-11-17 06:51:49",
+        "konum_aciklama": "Ankara / Çankaya - Cinnah Caddesi",
+        "hiz_kmh": 46.4,
+        "onarim_durumu": "Beklemede",
+        "ekip_notu": "",
+        "kanit_dosyasi": "kanitlar/cukur_011_kare_0803.jpg",
+        "alan_m2": 0.072,
+        "gereken_asfalt_kg": 11.0,
+        "tahmini_maliyet_tl": 1653.5,
+        "sla_suresi": "Oncelikli Bakim (72 Saat)"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": 12,
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          32.859687,
+          39.912136
+        ]
+      },
+      "properties": {
+        "id": 12,
+        "tur": "Cukur",
+        "siddet": "Buyuk",
+        "renk": "#ef4444",
+        "guven": "%48",
+        "guven_skoru": 0.4782,
+        "alan_orani_yuzde": 0.255,
+        "kare_no": 833,
+        "zaman": "2026-11-17 06:51:49",
+        "konum_aciklama": "Ankara / Çankaya - Cinnah Caddesi",
+        "hiz_kmh": 40.4,
+        "onarim_durumu": "Beklemede",
+        "ekip_notu": "",
+        "kanit_dosyasi": "kanitlar/cukur_012_kare_0833.jpg",
+        "alan_m2": 0.144,
+        "gereken_asfalt_kg": 37.2,
+        "tahmini_maliyet_tl": 3888.2,
+        "sla_suresi": "Acil Mudahele (24 Saat)"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": 13,
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          32.790847,
+          39.908771
+        ]
+      },
+      "properties": {
+        "id": 13,
+        "tur": "Cukur",
+        "siddet": "Buyuk",
+        "renk": "#ef4444",
+        "guven": "%46",
+        "guven_skoru": 0.4626,
+        "alan_orani_yuzde": 0.286,
+        "kare_no": 1022,
+        "zaman": "2026-11-17 06:51:54",
+        "konum_aciklama": "Ankara / Eskişehir Yolu - Dumlupınar Blv.",
+        "hiz_kmh": 43.4,
+        "onarim_durumu": "Beklemede",
+        "ekip_notu": "",
+        "kanit_dosyasi": "kanitlar/cukur_013_kare_1022.jpg",
+        "alan_m2": 0.133,
+        "gereken_asfalt_kg": 34.4,
+        "tahmini_maliyet_tl": 3836.4,
+        "sla_suresi": "Acil Mudahele (24 Saat)"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": 14,
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          32.793484,
+          39.909241
+        ]
+      },
+      "properties": {
+        "id": 14,
+        "tur": "Cukur",
+        "siddet": "Orta",
+        "renk": "#f97316",
+        "guven": "%54",
+        "guven_skoru": 0.5384,
+        "alan_orani_yuzde": 0.172,
+        "kare_no": 1063,
+        "zaman": "2026-11-17 06:51:55",
+        "konum_aciklama": "Ankara / Eskişehir Yolu - Dumlupınar Blv.",
+        "hiz_kmh": 40.4,
+        "onarim_durumu": "Beklemede",
+        "ekip_notu": "",
+        "kanit_dosyasi": "kanitlar/cukur_014_kare_1063.jpg",
+        "alan_m2": 0.087,
+        "gereken_asfalt_kg": 13.3,
+        "tahmini_maliyet_tl": 1696.05,
+        "sla_suresi": "Oncelikli Bakim (72 Saat)"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": 15,
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          32.794631,
+          39.909446
+        ]
+      },
+      "properties": {
+        "id": 15,
+        "tur": "Cukur",
+        "siddet": "Buyuk",
+        "renk": "#ef4444",
+        "guven": "%53",
+        "guven_skoru": 0.5271,
+        "alan_orani_yuzde": 0.292,
+        "kare_no": 1084,
+        "zaman": "2026-11-17 06:51:56",
+        "konum_aciklama": "Ankara / Eskişehir Yolu - Dumlupınar Blv.",
+        "hiz_kmh": 42.2,
+        "onarim_durumu": "Beklemede",
+        "ekip_notu": "",
+        "kanit_dosyasi": "kanitlar/cukur_015_kare_1084.jpg",
+        "alan_m2": 0.134,
+        "gereken_asfalt_kg": 34.6,
+        "tahmini_maliyet_tl": 3840.1,
+        "sla_suresi": "Acil Mudahele (24 Saat)"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": 16,
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          32.795147,
+          39.909538
+        ]
+      },
+      "properties": {
+        "id": 16,
+        "tur": "Cukur",
+        "siddet": "Orta",
+        "renk": "#f97316",
+        "guven": "%43",
+        "guven_skoru": 0.4296,
+        "alan_orani_yuzde": 0.1,
+        "kare_no": 1077,
+        "zaman": "2026-11-17 06:51:56",
+        "konum_aciklama": "Ankara / Eskişehir Yolu - Dumlupınar Blv.",
+        "hiz_kmh": 47.6,
+        "onarim_durumu": "Beklemede",
+        "ekip_notu": "",
+        "kanit_dosyasi": "kanitlar/cukur_016_kare_1077.jpg",
+        "alan_m2": 0.052,
+        "gereken_asfalt_kg": 7.9,
+        "tahmini_maliyet_tl": 1596.15,
+        "sla_suresi": "Oncelikli Bakim (72 Saat)"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": 17,
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          32.796236,
+          39.909732
+        ]
+      },
+      "properties": {
+        "id": 17,
+        "tur": "Cukur",
+        "siddet": "Buyuk",
+        "renk": "#ef4444",
+        "guven": "%73",
+        "guven_skoru": 0.7292,
+        "alan_orani_yuzde": 0.711,
+        "kare_no": 1107,
+        "zaman": "2026-11-17 06:51:57",
+        "konum_aciklama": "Ankara / Eskişehir Yolu - Dumlupınar Blv.",
+        "hiz_kmh": 38.6,
+        "onarim_durumu": "Beklemede",
+        "ekip_notu": "",
+        "kanit_dosyasi": "kanitlar/cukur_017_kare_1107.jpg",
+        "alan_m2": 0.329,
+        "gereken_asfalt_kg": 85.0,
+        "tahmini_maliyet_tl": 4772.5,
+        "sla_suresi": "Acil Mudahele (24 Saat)"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": 18,
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          32.797039,
+          39.909875
+        ]
+      },
+      "properties": {
+        "id": 18,
+        "tur": "Cukur",
+        "siddet": "Buyuk",
+        "renk": "#ef4444",
+        "guven": "%40",
+        "guven_skoru": 0.3997,
+        "alan_orani_yuzde": 0.312,
+        "kare_no": 1136,
+        "zaman": "2026-11-17 06:51:57",
+        "konum_aciklama": "Ankara / Eskişehir Yolu - Dumlupınar Blv.",
+        "hiz_kmh": 47.0,
+        "onarim_durumu": "Beklemede",
+        "ekip_notu": "",
+        "kanit_dosyasi": "kanitlar/cukur_018_kare_1136.jpg",
+        "alan_m2": 0.139,
+        "gereken_asfalt_kg": 35.9,
+        "tahmini_maliyet_tl": 3864.15,
+        "sla_suresi": "Acil Mudahele (24 Saat)"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": 19,
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          32.797899,
+          39.910028
+        ]
+      },
+      "properties": {
+        "id": 19,
+        "tur": "Cukur",
+        "siddet": "Kucuk",
+        "renk": "#eab308",
+        "guven": "%42",
+        "guven_skoru": 0.4155,
+        "alan_orani_yuzde": 0.055,
+        "kare_no": 1118,
+        "zaman": "2026-11-17 06:51:58",
+        "konum_aciklama": "Ankara / Eskişehir Yolu - Dumlupınar Blv.",
+        "hiz_kmh": 45.8,
+        "onarim_durumu": "Beklemede",
+        "ekip_notu": "",
+        "kanit_dosyasi": "kanitlar/cukur_019_kare_1118.jpg",
+        "alan_m2": 0.048,
+        "gereken_asfalt_kg": 5.0,
+        "tahmini_maliyet_tl": 742.5,
+        "sla_suresi": "Planli Bakim (7 Gun)"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": 20,
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          32.798243,
+          39.91009
+        ]
+      },
+      "properties": {
+        "id": 20,
+        "tur": "Cukur",
+        "siddet": "Buyuk",
+        "renk": "#ef4444",
+        "guven": "%40",
+        "guven_skoru": 0.4035,
+        "alan_orani_yuzde": 0.207,
+        "kare_no": 1131,
+        "zaman": "2026-11-17 06:51:58",
+        "konum_aciklama": "Ankara / Eskişehir Yolu - Dumlupınar Blv.",
+        "hiz_kmh": 39.2,
+        "onarim_durumu": "Beklemede",
+        "ekip_notu": "",
+        "kanit_dosyasi": "kanitlar/cukur_020_kare_1131.jpg",
+        "alan_m2": 0.072,
+        "gereken_asfalt_kg": 18.6,
+        "tahmini_maliyet_tl": 3544.1,
+        "sla_suresi": "Acil Mudahele (24 Saat)"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": 21,
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          32.800077,
+          39.910417
+        ]
+      },
+      "properties": {
+        "id": 21,
+        "tur": "Cukur",
+        "siddet": "Kucuk",
+        "renk": "#eab308",
+        "guven": "%44",
+        "guven_skoru": 0.4406,
+        "alan_orani_yuzde": 0.057,
+        "kare_no": 1159,
+        "zaman": "2026-11-17 06:51:59",
+        "konum_aciklama": "Ankara / Eskişehir Yolu - Dumlupınar Blv.",
+        "hiz_kmh": 38.0,
+        "onarim_durumu": "Beklemede",
+        "ekip_notu": "",
+        "kanit_dosyasi": "kanitlar/cukur_021_kare_1159.jpg",
+        "alan_m2": 0.04,
+        "gereken_asfalt_kg": 5.0,
+        "tahmini_maliyet_tl": 742.5,
+        "sla_suresi": "Planli Bakim (7 Gun)"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": 22,
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          32.801511,
+          39.910672
+        ]
+      },
+      "properties": {
+        "id": 22,
+        "tur": "Cukur",
+        "siddet": "Orta",
+        "renk": "#f97316",
+        "guven": "%44",
+        "guven_skoru": 0.436,
+        "alan_orani_yuzde": 0.17,
+        "kare_no": 1195,
+        "zaman": "2026-11-17 06:52:00",
+        "konum_aciklama": "Ankara / Eskişehir Yolu - Dumlupınar Blv.",
+        "hiz_kmh": 42.8,
+        "onarim_durumu": "Beklemede",
+        "ekip_notu": "",
+        "kanit_dosyasi": "kanitlar/cukur_022_kare_1195.jpg",
+        "alan_m2": 0.089,
+        "gereken_asfalt_kg": 13.6,
+        "tahmini_maliyet_tl": 1701.6,
+        "sla_suresi": "Oncelikli Bakim (72 Saat)"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": 23,
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          32.802371,
+          39.910826
+        ]
+      },
+      "properties": {
+        "id": 23,
+        "tur": "Cukur",
+        "siddet": "Kucuk",
+        "renk": "#eab308",
+        "guven": "%44",
+        "guven_skoru": 0.4399,
+        "alan_orani_yuzde": 0.096,
+        "kare_no": 1198,
+        "zaman": "2026-11-17 06:52:00",
+        "konum_aciklama": "Ankara / Eskişehir Yolu - Dumlupınar Blv.",
+        "hiz_kmh": 41.6,
+        "onarim_durumu": "Beklemede",
+        "ekip_notu": "",
+        "kanit_dosyasi": "kanitlar/cukur_023_kare_1198.jpg",
+        "alan_m2": 0.056,
+        "gereken_asfalt_kg": 5.0,
+        "tahmini_maliyet_tl": 742.5,
+        "sla_suresi": "Planli Bakim (7 Gun)"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": 24,
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          32.804836,
+          39.911265
+        ]
+      },
+      "properties": {
+        "id": 24,
+        "tur": "Cukur",
+        "siddet": "Buyuk",
+        "renk": "#ef4444",
+        "guven": "%32",
+        "guven_skoru": 0.3201,
+        "alan_orani_yuzde": 0.309,
+        "kare_no": 1243,
+        "zaman": "2026-11-17 06:52:01",
+        "konum_aciklama": "Ankara / Eskişehir Yolu - Dumlupınar Blv.",
+        "hiz_kmh": 47.0,
+        "onarim_durumu": "Beklemede",
+        "ekip_notu": "",
+        "kanit_dosyasi": "kanitlar/cukur_024_kare_1243.jpg",
+        "alan_m2": 0.166,
+        "gereken_asfalt_kg": 42.9,
+        "tahmini_maliyet_tl": 3993.65,
+        "sla_suresi": "Acil Mudahele (24 Saat)"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": 25,
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          32.805065,
+          39.911306
+        ]
+      },
+      "properties": {
+        "id": 25,
+        "tur": "Cukur",
+        "siddet": "Orta",
+        "renk": "#f97316",
+        "guven": "%27",
+        "guven_skoru": 0.2686,
+        "alan_orani_yuzde": 0.188,
+        "kare_no": 1243,
+        "zaman": "2026-11-17 06:52:01",
+        "konum_aciklama": "Ankara / Eskişehir Yolu - Dumlupınar Blv.",
+        "hiz_kmh": 39.2,
+        "onarim_durumu": "Beklemede",
+        "ekip_notu": "",
+        "kanit_dosyasi": "kanitlar/cukur_025_kare_1243.jpg",
+        "alan_m2": 0.127,
+        "gereken_asfalt_kg": 19.4,
+        "tahmini_maliyet_tl": 1808.9,
+        "sla_suresi": "Oncelikli Bakim (72 Saat)"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": 26,
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          32.810512,
+          39.912277
+        ]
+      },
+      "properties": {
+        "id": 26,
+        "tur": "Cukur",
+        "siddet": "Orta",
+        "renk": "#f97316",
+        "guven": "%45",
+        "guven_skoru": 0.4516,
+        "alan_orani_yuzde": 0.086,
+        "kare_no": 1346,
+        "zaman": "2026-11-17 06:52:04",
+        "konum_aciklama": "Ankara / Eskişehir Yolu - Dumlupınar Blv.",
+        "hiz_kmh": 45.2,
+        "onarim_durumu": "Beklemede",
+        "ekip_notu": "",
+        "kanit_dosyasi": "kanitlar/cukur_026_kare_1346.jpg",
+        "alan_m2": 0.053,
+        "gereken_asfalt_kg": 8.1,
+        "tahmini_maliyet_tl": 1599.85,
+        "sla_suresi": "Oncelikli Bakim (72 Saat)"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": 27,
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          32.819821,
+          39.895852
+        ]
+      },
+      "properties": {
+        "id": 27,
+        "tur": "Cukur",
+        "siddet": "Kucuk",
+        "renk": "#eab308",
+        "guven": "%45",
+        "guven_skoru": 0.4502,
+        "alan_orani_yuzde": 0.056,
+        "kare_no": 1371,
+        "zaman": "2026-11-17 06:52:05",
+        "konum_aciklama": "Ankara / Konya Yolu - Mevlana Bulvarı",
+        "hiz_kmh": 42.2,
+        "onarim_durumu": "Beklemede",
+        "ekip_notu": "",
+        "kanit_dosyasi": "kanitlar/cukur_027_kare_1371.jpg",
+        "alan_m2": 0.04,
+        "gereken_asfalt_kg": 5.0,
+        "tahmini_maliyet_tl": 742.5,
+        "sla_suresi": "Planli Bakim (7 Gun)"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": 28,
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          32.820067,
+          39.896427
+        ]
+      },
+      "properties": {
+        "id": 28,
+        "tur": "Cukur",
+        "siddet": "Orta",
+        "renk": "#f97316",
+        "guven": "%33",
+        "guven_skoru": 0.3261,
+        "alan_orani_yuzde": 0.099,
+        "kare_no": 1390,
+        "zaman": "2026-11-17 06:52:05",
+        "konum_aciklama": "Ankara / Konya Yolu - Mevlana Bulvarı",
+        "hiz_kmh": 39.8,
+        "onarim_durumu": "Beklemede",
+        "ekip_notu": "",
+        "kanit_dosyasi": "kanitlar/cukur_028_kare_1390.jpg",
+        "alan_m2": 0.057,
+        "gereken_asfalt_kg": 8.7,
+        "tahmini_maliyet_tl": 1610.95,
+        "sla_suresi": "Oncelikli Bakim (72 Saat)"
+      }
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "tarih": "2026-11-16 01:48:04",
+  "test_videosu": "C:\\Users\\Kaanunsay\\Desktop\\ABB Yol\\videoplayback.mp4",
+  "guven_esigi": 0.25,
+  "onerilen_model": "sikikai.pt",
+  "modeller": [
+    {
+      "model_adi": "sikikai.pt",
+      "model_yolu": "C:\\Users\\Kaanunsay\\Desktop\\ABB Yol\\sikikai.pt",
+      "boyut_mb": 5.96,
+      "siniflar": {
+        "0": "Cukur"
+      },
+      "ornek_kare_sayisi": 35,
+      "toplam_ham_tespit": 19,
+      "gecerli_roi_tespit": 12,
+      "tespitli_kare_sayisi": 6,
+      "tespit_orani_yuzde": 17.1,
+      "ortalama_guven": 0.36,
+      "maksimum_guven": 0.572,
+      "isleme_suresi_sn": 1.44,
+      "ortalama_fps": 24.4,
+      "kalite_skoru": 19.02
+    },
+    {
+      "model_adi": "Pothole-bestYolov8s.pt",
+      "model_yolu": "C:\\Users\\Kaanunsay\\Desktop\\ABB Yol\\Pothole-bestYolov8s.pt",
+      "boyut_mb": 21.5,
+      "siniflar": {
+        "0": "0",
+        "1": "object"
+      },
+      "ornek_kare_sayisi": 35,
+      "toplam_ham_tespit": 25,
+      "gecerli_roi_tespit": 0,
+      "tespitli_kare_sayisi": 0,
+      "tespit_orani_yuzde": 0.0,
+      "ortalama_guven": 0.0,
+      "maksimum_guven": 0.0,
+      "isleme_suresi_sn": 2.67,
+      "ortalama_fps": 13.1,
+      "kalite_skoru": 0.0
+    },
+    {
+      "model_adi": "pothole.pt",
+      "model_yolu": "C:\\Users\\Kaanunsay\\Desktop\\ABB Yol\\pothole.pt",
+      "boyut_mb": 6.44,
+      "siniflar": {
+        "0": "pothole"
+      },
+      "ornek_kare_sayisi": 35,
+      "toplam_ham_tespit": 13,
+      "gecerli_roi_tespit": 0,
+      "tespitli_kare_sayisi": 0,
+      "tespit_orani_yuzde": 0.0,
+      "ortalama_guven": 0.0,
+      "maksimum_guven": 0.0,
+      "isleme_suresi_sn": 1.45,
+      "ortalama_fps": 24.1,
+      "kalite_skoru": 0.0
+    }
+  ]
+}

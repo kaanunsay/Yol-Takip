@@ -1,0 +1,6 @@
+path: C:/Users/Kaanunsay/Desktop/ABB Yol/yolo_veri_seti
+train: images/train
+val: images/val
+nc: 1
+names:
+  0: Cukur
