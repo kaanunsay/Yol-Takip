@@ -58,7 +58,7 @@ veri/ciktilar/         işlenmiş videolar
 ```
 
 - Çalışmalar arasında kayıtlar **korunur**. Ekibin girdiği durum ve notlar hiçbir tespit çalışmasında silinmez.
-- Aynı video yeniden işlenirse kayıtlar çoğalmaz. Gerçek GPS'te 4 m içindeki açık bir hasar tekrar görülürse yeni kayıt açılmaz, geçiş sayısı artar.
+- Aynı video yeniden işlenirse (farklı ayarla bile) kayıtlar çoğalmaz. Gerçek GPS'te 4 m içindeki açık bir hasar tekrar görülürse yeni kayıt açılmaz, geçiş sayısı artar.
 - Temiz başlamak için `--sifirla`: önce veritabanını yedekler, sonra boşaltır.
 
 ## Web paneli güvenliği
@@ -67,15 +67,33 @@ Panel varsayılan olarak yalnızca bu bilgisayardan açılır. `--host 0.0.0.0` 
 
 ## Doğruluk
 
-`testler/veri/etiketler.json` içinde örnek videonun 24 karesi elle etiketlidir (20 kesin çukur). `python degerlendir.py` sonucu (`sikikai.pt`, giriş 800, güven 0.20, tek kare, takipsiz):
+Örnek videodan iki etiketli küme var. **Ayar** kümesindeki (24 kare, 20 çukur) sonuçlar ayarlar orada seçildiği için iyimserdir. **Doğrulama** kümesi (başka 20 kare, 23 çukur) seçimde kullanılmadı.
 
-| Kesinlik | Duyarlılık | F1 |
-| :---: | :---: | :---: |
-| 0.86 | 0.90 | 0.88 |
+| `sikikai.pt` | Ayar kümesi | Doğrulama kümesi |
+| --- | :---: | :---: |
+| Tek karede bulunan | 18/20 (%90) | **13/23 (%57)** |
+| Tek karede yanlış alarm | 3 | 0 |
+| Takiple bulunan (sistemin asıl sonucu) | 20/20 | **17/23 (%74)** |
+| Takiple, `--hassas` | 20/20 | 20/23 (%87) |
 
-`--tara` diğer güven ve çözünürlük değerlerini, `python model_karsilastir.py` diğer modelleri ölçer.
+```bash
+python degerlendir.py              # tek kare
+python degerlendir.py --takipli    # tüm video, takiple
+```
 
-**Bu sayıları dikkatli okuyun:** ayarlar aynı 20 kutu üzerinde seçildi ve hepsi tek bir videodan (gündüz, kapalı hava, düşük çözünürlük). Başka yol, kamera ve havada başarı farklı, büyük olasılıkla daha düşük olur. Gerçek kullanımdan önce kendi görüntülerinizden etiketli bir küme çıkarıp ölçün.
+**Sayıları okurken:**
+
+- İki küme de aynı videodan (gündüz, kapalı hava, düşük çözünürlük). Başka yol, kamera ve havada başarı büyük olasılıkla daha düşük olur.
+- Etiketleri insan değil, bir yapay zekâ (Claude) gözle işaretledi. Silik lekeler puanlanmadı. Güvenmeden önce bir insan kontrol etmeli.
+- `--hassas` seçeneği doğrulama kümesine bakılarak seçildi, dolayısıyla onun satırı da biraz iyimserdir.
+
+### Hassas mod
+
+Kayıtlı videolar için `--hassas` kullanın: çok ölçekli çıkarım daha çok çukur bulur ama yaklaşık 3 kat yavaştır (Apple Silicon'da ~11 FPS), canlı kameraya yetişmez. Aynı videoyu önce normal, sonra hassas işlemek kayıtları çoğaltmaz.
+
+```bash
+python ana_sistem.py --kaynak yol.mp4 --headless --hassas
+```
 
 ## Sınırlar
 

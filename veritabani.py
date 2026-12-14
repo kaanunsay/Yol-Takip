@@ -5,6 +5,7 @@ notlar hiçbir tespit çalışmasında silinmez. JSON/CSV/GeoJSON/KML/HTML burad
 """
 
 import argparse
+import bisect
 import json
 import math
 import os
@@ -21,7 +22,7 @@ _ALANLAR = (
     "tur", "siddet", "guven", "genislik_m", "uzunluk_m", "derinlik_cm", "alan_m2", "asfalt_kg",
     "maliyet_tl", "sla", "kaynak", "kaynak_kimligi", "oturum", "kare_no", "video_sn", "zaman",
     "enlem", "boylam", "konum_aciklama", "konum_simule", "hiz_kmh", "kutu", "kanit_dosyasi",
-    "gecis_sayisi",
+    "gecis_sayisi", "yol_izi",
 )
 
 
@@ -57,8 +58,10 @@ class VeritabaniYoneticisi:
                     kutu TEXT, kanit_dosyasi TEXT, gecis_sayisi INTEGER DEFAULT 1,
                     onarim_durumu TEXT NOT NULL DEFAULT 'Beklemede',
                     ekip_notu TEXT NOT NULL DEFAULT '',
-                    guncellenme_zamani TEXT)"""
+                    guncellenme_zamani TEXT, yol_izi TEXT)"""
             )
+            if "yol_izi" not in {s[1] for s in conn.execute("PRAGMA table_info(hasarlar)")}:
+                conn.execute("ALTER TABLE hasarlar ADD COLUMN yol_izi TEXT")
             conn.execute("CREATE INDEX IF NOT EXISTS ix_kaynak ON hasarlar (kaynak_kimligi, kare_no)")
             conn.execute("CREATE INDEX IF NOT EXISTS ix_konum ON hasarlar (enlem, boylam)")
 
@@ -86,6 +89,57 @@ class VeritabaniYoneticisi:
                 (*veri.values(), _simdi()),
             )
             return cur.lastrowid
+
+    def izi_ekle(self, hasar_id, iz):
+        """Kaydın video boyunca izlendiği konumlara yenilerini katar."""
+        with self._baglanti() as conn:
+            r = conn.execute("SELECT yol_izi FROM hasarlar WHERE id = ?", (int(hasar_id),)).fetchone()
+            if r is None:
+                return
+            noktalar = {n[0]: n for n in iz}
+            noktalar.update({n[0]: n for n in json.loads(r[0] or "[]")})  # ilk görülen konum esas
+            conn.execute("UPDATE hasarlar SET yol_izi = ? WHERE id = ?",
+                         (json.dumps([noktalar[k] for k in sorted(noktalar)]), int(hasar_id)))
+
+    def izle_eslesen(self, kaynak_kimligi, iz, haric=(), tolerans=12.0, bosluk=6):
+        """Aynı karelerde aynı yerden geçmiş (yani aynı hasara ait) eski kaydın numarası."""
+        if not iz:
+            return None
+        with self._baglanti() as conn:
+            satirlar = conn.execute(
+                "SELECT id, yol_izi FROM hasarlar WHERE kaynak_kimligi = ? AND yol_izi IS NOT NULL "
+                "AND kare_no BETWEEN ? AND ?",
+                (kaynak_kimligi, iz[0][0] - 200, iz[-1][0] + 200),
+            ).fetchall()
+        en_iyi, en_iyi_mesafe = None, tolerans
+        for r in satirlar:
+            if r["id"] in haric:
+                continue
+            eski = json.loads(r["yol_izi"])
+            kareler = [n[0] for n in eski]
+            mesafeler = []
+            for kare, x, y in iz:
+                i = bisect.bisect_left(kareler, kare)
+                once, sonra = eski[max(0, i - 1)], eski[min(i, len(eski) - 1)]
+                if min(abs(kare - once[0]), abs(kare - sonra[0])) > bosluk:
+                    continue
+                oran = 0.0 if sonra[0] == once[0] else min(1.0, max(0.0, (kare - once[0]) / (sonra[0] - once[0])))
+                mesafeler.append(math.hypot(once[1] + (sonra[1] - once[1]) * oran - x,
+                                            once[2] + (sonra[2] - once[2]) * oran - y))
+            if len(mesafeler) >= 2:
+                ortanca = sorted(mesafeler)[len(mesafeler) // 2]
+                if ortanca <= en_iyi_mesafe:
+                    en_iyi, en_iyi_mesafe = r["id"], ortanca
+        return en_iyi
+
+    def sil(self, hasar_id):
+        """Yalnızca ekibin dokunmadığı kayıt silinir (mükerrer birleştirme için)."""
+        with self._baglanti() as conn:
+            cur = conn.execute(
+                "DELETE FROM hasarlar WHERE id = ? AND onarim_durumu = 'Beklemede' AND ekip_notu = ''",
+                (int(hasar_id),),
+            )
+            return cur.rowcount > 0
 
     def guncelle(self, hasar_id, alanlar):
         veri = {a: v for a, v in alanlar.items() if a in _ALANLAR}
@@ -182,23 +236,6 @@ class VeritabaniYoneticisi:
         with self._baglanti() as conn:
             satirlar = conn.execute(sorgu + " ORDER BY id", p).fetchall()
         return [self._sozluk(r) for r in satirlar]
-
-    def ayni_videoda_bul(self, kaynak_kimligi, kare_no, merkez, haric=(), kare_payi=20, piksel_payi=24):
-        """Aynı video yeniden işlenince (veya döngüde) aynı hasarı iki kez yazma."""
-        with self._baglanti() as conn:
-            satirlar = conn.execute(
-                "SELECT * FROM hasarlar WHERE kaynak_kimligi = ? AND kare_no BETWEEN ? AND ?",
-                (kaynak_kimligi, kare_no - kare_payi, kare_no + kare_payi),
-            ).fetchall()
-        en_iyi, en_iyi_mesafe = None, piksel_payi
-        for r in satirlar:
-            if r["id"] in haric:
-                continue
-            k = json.loads(r["kutu"])
-            d = math.hypot((k[0] + k[2]) / 2 - merkez[0], (k[1] + k[3]) / 2 - merkez[1])
-            if d <= en_iyi_mesafe:
-                en_iyi, en_iyi_mesafe = r, d
-        return self._sozluk(en_iyi) if en_iyi is not None else None
 
     def yakinda_bul(self, enlem, boylam, haric=(), metre=None):
         """Gerçek GPS'te aynı noktadaki açık (onarılmamış) kayıt."""

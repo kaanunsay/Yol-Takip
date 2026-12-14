@@ -26,7 +26,7 @@ class YolHasarTespitSistemi:
                  yol_ust_sinir_orani=None, headless=False, kaydet_video=None, max_kare=None,
                  dongu=False, web_panel=False, web_port=None, gps_izi=None, gps_simulasyon=False,
                  gps_kaymasi=0.0, sifirla=False, ufuk_orani=None, kamera_yuksekligi=None,
-                 panel_bekle=False, motor=None):
+                 panel_bekle=False, motor=None, hassas=False):
         config.klasorleri_hazirla()
         self.headless = bool(headless)
         self.max_kare = max_kare if max_kare and max_kare > 0 else None
@@ -38,7 +38,7 @@ class YolHasarTespitSistemi:
         self.motor = motor or TespitMotoru(
             model_yolu=model_yolu, guven_esigi=guven_esigi, iou_esigi=iou_esigi,
             yol_ust_sinir_orani=yol_ust_sinir_orani, ufuk_orani=ufuk_orani,
-            kamera_yuksekligi=kamera_yuksekligi,
+            kamera_yuksekligi=kamera_yuksekligi, hassas=hassas,
         )
         self.veritabani = VeritabaniYoneticisi()
         if sifirla:
@@ -106,6 +106,7 @@ class YolHasarTespitSistemi:
                         break
                     if ky.tur_no != tur_no:  # video başa sardı
                         tur_no = ky.tur_no
+                        self._izleri_kapat(self.motor.acik_izler())
                         self.motor.takipci.sifirla()
                         self.motor.hareket.sifirla()
                         self.raporlayici.yeni_tur()
@@ -118,6 +119,7 @@ class YolHasarTespitSistemi:
                             konum = f"({k['gps']['enlem']}, {k['gps']['boylam']})" if k["gps"] else "konum yok"
                             print(f"  [HASAR #{k['id']}] kare {k['kare_no']:5d} | {k['siddet']:5s} | güven {k['guven']} | "
                                   f"{muh['tahmini_genislik_cm']:.0f}x{muh['tahmini_uzunluk_cm']:.0f} cm | {konum}")
+                        self._izleri_kapat(sonuc["biten_izler"])
                         ardisik_hata = 0
                     except Exception as exc:  # tek bozuk kare 7/24 çalışmayı düşürmesin
                         ardisik_hata += 1
@@ -167,6 +169,10 @@ class YolHasarTespitSistemi:
                 except cv2.error:
                     pass
 
+        try:
+            self._izleri_kapat(self.motor.acik_izler())
+        except OSError as exc:
+            self.saglik.log_yaz(f"Açık izler yazılamadı: {exc}", "UYARI")
         ozet = self._bitir(baslangic, yki_toplam, yki_min, basarili)
         if sunucu is not None:
             if self.panel_bekle and basarili:
@@ -179,6 +185,10 @@ class YolHasarTespitSistemi:
             sunucu.shutdown()
             sunucu.server_close()
         return ozet
+
+    def _izleri_kapat(self, izler):
+        for motor_id, iz in izler:
+            self.raporlayici.iz_bitti(motor_id, iz)
 
     def _video_yaz(self, kare, fps):
         if self._video is None:
@@ -262,6 +272,8 @@ def argumanlari_cozumle(argv=None):
     p.add_argument("--web-panel", action="store_true", help="Web kontrol panelini de başlat")
     p.add_argument("--panel-bekle", action="store_true", help="Video bitince panel açık kalsın")
     p.add_argument("--port", type=int, default=config.WEB_PANEL_PORT)
+    p.add_argument("--hassas", action="store_true",
+                   help="Daha çok çukur bulur, ~3 kat yavaş (kayıtlı videolar için)")
     p.add_argument("--sifirla", action="store_true", help="Veritabanını yedekleyip boşalt")
     return p.parse_args(argv)
 
@@ -283,7 +295,7 @@ def main(argv=None):
             max_kare=a.max_kare, dongu=a.dongu, web_panel=a.web_panel, web_port=a.port,
             gps_izi=a.gps, gps_simulasyon=a.gps_simulasyon, gps_kaymasi=a.gps_kaymasi,
             sifirla=a.sifirla, ufuk_orani=a.ufuk, kamera_yuksekligi=a.kamera_yuksekligi,
-            panel_bekle=a.panel_bekle,
+            panel_bekle=a.panel_bekle, hassas=a.hassas,
         )
         ozet = sistem.calistir()
     except (FileNotFoundError, ValueError, RuntimeError, OSError) as exc:

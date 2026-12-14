@@ -1,5 +1,5 @@
 {
-  "aciklama": "videoplayback.mp4 için elle etiketlenmiş referans kareler. Kutular [x1, y1, x2, y2] (640x360). kesin: açık çukur/kırık asfalt. belki: seçilemeyecek kadar silik; puanlamada ne doğru ne yanlış sayılır.",
+  "aciklama": "videoplayback.mp4 için ayar seçiminde kullanılan referans kareler; gözle (Claude) işaretlendi, insan denetiminden geçmedi. Kutular [x1, y1, x2, y2] (640x360). kesin: açık çukur/kırık asfalt. belki: seçilemeyecek kadar silik; puanlamada ne doğru ne yanlış sayılır.",
   "video": "videoplayback.mp4",
   "kareler": {
     "440": {"kesin": [], "belki": [[343, 176, 357, 182]]},

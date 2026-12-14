@@ -77,16 +77,46 @@ class RaporlamaYoneticisi:
         os.makedirs(self.kanit_dizini, exist_ok=True)
         self.oturum = time.strftime("%Y%m%d_%H%M%S")
         self._eslesme = {}      # motor hasar_id -> veritabanı id
+        self._acilanlar = set()  # bu çalışmada eklenen kayıtlar
         self._kanit_kalite = {}  # veritabanı id -> bu oturumdaki en iyi fotoğraf kalitesi
+        self.video_dosyasi = False
         self.yeni_sayisi = 0
         self.tekrar_sayisi = 0
 
     def yeni_tur(self):
         """Video başa sardığında motor kimlikleri sıfırlanır."""
         self._eslesme.clear()
+        self._acilanlar.clear()
+
+    def iz_bitti(self, motor_id, iz):
+        """İz kapanınca yolunu saklar; video ise eski bir kaydın kopyası mı diye bakar.
+
+        Farklı ayarla yeniden işlemede hasar başka bir karede onaylanabilir;
+        onay anındaki eşleşme kaçırsa bile ortak karelerdeki konum yakalar.
+        """
+        hasar_id = self._eslesme.get(motor_id)
+        if hasar_id is None:
+            return
+        if hasar_id in self._acilanlar and self.video_dosyasi:
+            eski = self.veritabani.izle_eslesen(self.kaynak_kimligi, iz, haric=self._acilanlar)
+            if eski is not None:
+                kayit = self.veritabani.getir(hasar_id)
+                if self.veritabani.sil(hasar_id):
+                    if kayit and kayit["kanit_dosyasi"]:
+                        try:
+                            os.remove(os.path.join(self.kanit_dizini, os.path.basename(kayit["kanit_dosyasi"])))
+                        except OSError:
+                            pass
+                    self._acilanlar.discard(hasar_id)
+                    self._kanit_kalite.pop(hasar_id, None)
+                    self._eslesme[motor_id] = hasar_id = eski
+                    self.yeni_sayisi -= 1
+                    self.tekrar_sayisi += 1
+        self.veritabani.izi_ekle(hasar_id, iz)
 
     def isle(self, kare, tespitler, video_sn=None):
         """Bir karenin yeni/iyileşen tespitlerini kaydeder. Yeni açılan kayıtları döndürür."""
+        self.video_dosyasi = video_sn is not None
         yeni_kayitlar = []
         for t in tespitler:
             if t["yeni_mi"]:
@@ -101,10 +131,10 @@ class RaporlamaYoneticisi:
         konum = self.telemetri.konum_getir(kare_no=t["kare_no"], video_sn=video_sn) if self.telemetri else None
         haric = set(self._eslesme.values())
         # Önce "bu video daha önce işlendi mi" (geçiş sayılmaz), sonra "bu noktada kayıt var mı".
+        mevcut = None
         if video_sn is not None:
-            mevcut = self.veritabani.ayni_videoda_bul(self.kaynak_kimligi, t["kare_no"], t["merkez"], haric=haric)
-        else:
-            mevcut = None
+            eski = self.veritabani.izle_eslesen(self.kaynak_kimligi, t["yol_izi"], haric=self._acilanlar)
+            mevcut = self.veritabani.getir(eski) if eski is not None else None
         if mevcut is None and konum and not konum["simule"]:
             mevcut = self.veritabani.yakinda_bul(konum["enlem"], konum["boylam"], haric=haric)
             if mevcut is not None:
@@ -124,8 +154,10 @@ class RaporlamaYoneticisi:
             "enlem": konum.get("enlem"), "boylam": konum.get("boylam"),
             "konum_aciklama": konum.get("konum_aciklama"), "konum_simule": konum.get("simule"),
             "hiz_kmh": konum.get("hiz_kmh"), "sla": muh["sla_suresi"],
+            "yol_izi": json.dumps(t["yol_izi"]),
         })
         self._eslesme[t["hasar_id"]] = hasar_id
+        self._acilanlar.add(hasar_id)
         self.yeni_sayisi += 1
         self.veritabani.guncelle(hasar_id, {"kanit_dosyasi": self.kanit_fotografi_kaydet(kare, t, hasar_id)})
         self._kanit_kalite[hasar_id] = self._kalite(t)

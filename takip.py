@@ -97,7 +97,7 @@ class Iz:
         self.son_guven = float(guven)
         self.maks_guven = max(self.maks_guven, float(guven))
         self.gozlemler.append((kare_no, list(self.kutu), float(guven)))
-        del self.gozlemler[:-60]
+        del self.gozlemler[:-150]
 
 
 class Takipci:
@@ -109,6 +109,7 @@ class Takipci:
 
     def sifirla(self):
         self.izler = []
+        self.bitenler = []
         self._sayac = 0
 
     def guncelle(self, tespitler, H, kare_no, alt_sinir):
@@ -149,11 +150,14 @@ class Takipci:
             self.izler.append(iz)
             gorunen.append(iz)
 
-        self.izler = [
-            iz for iz in self.izler
-            if iz.kayip <= (self.kayip_siniri if iz.onayli else config.ADAY_KAYIP_KARE_SINIRI)
-            and merkez(iz.kutu)[1] <= alt_sinir + 12
-        ]
+        kalan, self.bitenler = [], []
+        for iz in self.izler:
+            sinir = self.kayip_siniri if iz.onayli else config.ADAY_KAYIP_KARE_SINIRI
+            if iz.kayip <= sinir and merkez(iz.kutu)[1] <= alt_sinir + 12:
+                kalan.append(iz)
+            elif iz.onayli:
+                self.bitenler.append(iz)
+        self.izler = kalan
         return gorunen
 
     def _skor(self, kutu, tahminler, iz):

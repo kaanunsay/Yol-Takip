@@ -28,6 +28,7 @@ CANLI_KARE_YOLU = os.path.join(VERI_DIZINI, "canli.jpg")
 CANLI_GPS_YOLU = os.path.join(VERI_DIZINI, "canli_gps.json")
 
 ETIKET_YOLU = os.path.join(PROJE_DIZINI, "testler", "veri", "etiketler.json")
+DOGRULAMA_ETIKET_YOLU = os.path.join(PROJE_DIZINI, "testler", "veri", "etiketler_dogrulama.json")
 
 KURUM_ADI = os.environ.get("YOL_KURUM_ADI", "Ankara Büyükşehir Belediyesi")
 
@@ -44,6 +45,7 @@ VARSAYILAN_VIDEO = os.path.join(PROJE_DIZINI, "videoplayback.mp4")
 
 # Değerler `python degerlendir.py` ile testler/veri/etiketler.json üzerinde seçildi.
 GUVEN_ESIGI = 0.20
+HASSAS_GUVEN_ESIGI = 0.15   # --hassas: kayıtlı videolar için
 IOU_ESIGI = 0.45
 GIRIS_COZUNURLUK = 800
 

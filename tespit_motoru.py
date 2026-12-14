@@ -47,9 +47,13 @@ class TespitMotoru:
         ufuk_orani=None,
         kamera_yuksekligi=None,
         model=None,
+        hassas=False,
     ):
         """`model` verilirse dosyadan yüklenmez (testlerde sahte model için)."""
-        self.guven_esigi = config.GUVEN_ESIGI if guven_esigi is None else float(guven_esigi)
+        self.hassas = bool(hassas)  # çok ölçekli çıkarım: daha çok bulur, ~3 kat yavaş
+        if guven_esigi is None:
+            guven_esigi = config.HASSAS_GUVEN_ESIGI if self.hassas else config.GUVEN_ESIGI
+        self.guven_esigi = float(guven_esigi)
         self.iou_esigi = config.IOU_ESIGI if iou_esigi is None else float(iou_esigi)
         self.imgsz = int(imgsz or config.GIRIS_COZUNURLUK)
         self.yol_ust_sinir_orani = config.YOL_UST_SINIR_ORANI if yol_ust_sinir_orani is None else float(yol_ust_sinir_orani)
@@ -99,6 +103,15 @@ class TespitMotoru:
     def aktif_takipler(self):
         return {iz.no: iz for iz in self.takipci.izler}
 
+    @staticmethod
+    def _yol_izi(iz):
+        """(hasar_id, [[kare, merkez_x, merkez_y], ...])"""
+        return iz.hasar_id, [[k, round((b[0] + b[2]) / 2, 1), round((b[1] + b[3]) / 2, 1)] for k, b, _ in iz.gozlemler]
+
+    def acik_izler(self):
+        """Video bittiğinde hâlâ görüşte olan onaylı izler."""
+        return [self._yol_izi(iz) for iz in self.takipci.izler if iz.onayli]
+
     # ── tek kare ────────────────────────────────────────────────
     def yol_siniri(self, w, h, aktif):
         """Yol bölgesi yamuğu: [sol üst, sağ üst, sağ alt, sol alt]."""
@@ -138,6 +151,7 @@ class TespitMotoru:
             iou=self.iou_esigi,
             imgsz=self.imgsz,
             device=self.cihaz,
+            augment=self.hassas,
             verbose=False,
         )
         kutular = []
@@ -226,6 +240,7 @@ class TespitMotoru:
                 "muhendislik": MuhendislikAnalizcisi.hasar_maliyeti_hesapla(genislik_m, uzunluk_m, siddet),
                 "kare_no": kare_no,
                 "gorulme_sayisi": iz.isabet,
+                "yol_izi": self._yol_izi(iz)[1] if yeni_onay else None,
                 "yeni_mi": yeni_onay,
                 "guncellendi_mi": daha_iyi,
                 "zaman": zaman,
@@ -247,6 +262,7 @@ class TespitMotoru:
             "guncellenen_hasarlar": guncellenen,
             "aktif_takip_sayisi": sum(1 for iz in self.takipci.izler if iz.onayli),
             "toplam_tekil_hasar": self.toplam_hasar_sayaci,
+            "biten_izler": [self._yol_izi(iz) for iz in self.takipci.bitenler],
             "yki_puan": yki["yki_puan"],
             "yki_seviye": yki["yki_seviye"],
             "cizimli_kare": self.kare_uzerine_ciz(kare, tespitler, aktif) if cizim_yap else kare,

@@ -3,11 +3,11 @@ import unittest
 import numpy as np
 
 import geometri
-from degerlendir import puanla
+from degerlendir import puanla, takipli_olc
 from muhendislik_analizi import MuhendislikAnalizcisi
 from takip import Takipci, YolHareketi, kutu_tasi
 from tespit_motoru import TespitMotoru
-from testler.ortak import SahteModel, yol_karesi
+from testler.ortak import SahteModel, gecici_yol, veriyi_temizle, video_yaz, yol_karesi
 
 
 def motor(**kw):
@@ -128,6 +128,12 @@ class Takip(unittest.TestCase):
 
 
 class Puanlama(unittest.TestCase):
+    def test_takipli_olcum(self):
+        veriyi_temizle()
+        video = video_yaz(gecici_yol("yol.avi"), 12)
+        etiket = {8: {"kesin": [[282, 214, 318, 230], [500, 250, 520, 260]], "belki": []}}
+        self.assertEqual(takipli_olc({"a": etiket}, motor(), video), {"a": {"bulunan": 1, "toplam": 2}})
+
     def test_kesinlik_duyarlilik(self):
         etiket = {1: {"kesin": [[0, 0, 20, 20], [50, 50, 70, 70]], "belki": [[100, 100, 120, 120]]}}
         tespit = {1: [([2, 2, 18, 18], 0.9), ([3, 3, 17, 17], 0.8), ([101, 101, 119, 119], 0.7)]}

@@ -65,6 +65,24 @@ class UctanUca(unittest.TestCase):
         ]
         self.assertEqual([o["toplam_kayit"] for o in ozetler], [1, 1])
 
+    def test_farkli_ayarla_yeniden_isleme_cogaltmaz(self):
+        video = video_yaz(gecici_yol("uzun.avi"), 34)
+
+        def isle(onay):
+            motor = TespitMotoru(model=SahteModel(), onay_kare_sayisi=onay)
+            return YolHasarTespitSistemi(kaynak=video, headless=True, motor=motor).calistir()
+
+        isle(28)  # ilk çalışma hasarı çok geç onaylıyor: onay karesi eşleşmesi tutmaz
+        ozet = isle(2)
+        self.assertEqual((ozet["toplam_kayit"], ozet["yeni_kayit"]), (1, 0))
+        self.assertEqual(len(os.listdir(config.KANITLAR_DIZINI)), 1, "kopyanın fotoğrafı da silinmeli")
+
+    def test_ekibin_dokundugu_kayit_silinmez(self):
+        vt = VeritabaniYoneticisi()
+        i = vt.ekle(kayit())
+        vt.durum_guncelle(i, "Ekibe Atandi")
+        self.assertFalse(vt.sil(i))
+
     def test_video_dongusu_cogaltmaz(self):
         ozet = calistir(self.video, dongu=True, max_kare=60)
         self.assertEqual(ozet["toplam_kayit"], 1)
