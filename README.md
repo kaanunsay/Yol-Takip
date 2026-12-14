@@ -37,10 +37,27 @@ Sistem bilmediği konumu uydurmaz. Üç yol vardır:
 | Yöntem | Nasıl |
 | --- | --- |
 | Kayıtlı GPS izi | `--gps iz.gpx` ya da `saniye,enlem,boylam[,hiz_kmh]` sütunlu CSV. Video, izin ortasında başlıyorsa `--gps-kaymasi 12.5` |
-| Canlı GPS | Harici bir program `veri/canli_gps.json` dosyasını yazar: `{"enlem": 39.92, "boylam": 32.85}`. 5 saniyeden eski veri kullanılmaz |
+| Canlı GPS | `--gps-canli KAYNAK` (NMEA). Aşağıya bakın. 3 saniyeden eski veri kullanılmaz |
 | Demo | `--gps-simulasyon`. Ankara rotaları üretir; panelde ve raporda **SİMÜLE** yazar |
 
 Konum yoksa kayıt yine oluşur; raporda kaynak adı ve kare numarası görünür.
+
+### Canlı GPS
+
+```bash
+python ana_sistem.py --kaynak 0 --gps-canli udp://:10110             # telefondaki GPS uygulaması
+python ana_sistem.py --kaynak 0 --gps-canli tcp://192.168.1.5:11123
+python ana_sistem.py --kaynak 0 --gps-canli /dev/tty.usbmodem1101    # USB GPS (--gps-baud 9600)
+python gps_canli.py udp://:10110                                     # yalnızca okuyucu
+```
+
+Telefonda NMEA cümlesi yollayan herhangi bir uygulamayı bu bilgisayarın IP adresine yönlendirin. Windows'ta seri GPS için `pip install pyserial` gerekir. UDP dinlerken aynı ağdaki herkes konum yollayabilir; güvendiğiniz bir ağda kullanın. Gerçek bir alıcıyla henüz sınanmadı.
+
+Kaydedilen konum **aracın** konumudur; hasar genellikle birkaç metre ileridedir ve sivil GPS'in kendi hatası da birkaç metreyi bulur.
+
+### Onarım kontrolü
+
+"Onarıldı" işaretli bir hasarın 5 m yakınında gerçek GPS ile yeniden hasar görülürse yeni kayıt açılır ve **↻ tekrar** olarak işaretlenir (panel, saha raporu, CSV, GeoJSON). Her onarım bir geçişte en çok bir kez işaretlenir. GPS hatası yüzünden yandaki başka bir çukur da böyle işaretlenebilir: yerinde kontrol edin. Birkaç metre arayla sıralanan çukurlar yalnız GPS ile birbirinden güvenilir ayrılamaz; ikinci geçişte bazıları yeni kayıt olarak açılabilir.
 
 ### Kameranıza göre ayar
 

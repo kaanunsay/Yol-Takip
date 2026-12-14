@@ -29,6 +29,7 @@ section { overflow:hidden; } section > h2 { margin:0; padding:10px 14px; font-si
 .tablo { max-height:520px; overflow:auto; }
 table { width:100%; border-collapse:collapse; } th { position:sticky; top:0; background:#0f172a; color:var(--soluk); text-align:left; } th,td { padding:8px 10px; border-bottom:1px solid #ffffff12; vertical-align:middle; }
 tr.elenen td:not(:last-child) { opacity:.4; }
+small.tekrar { color:#fca5a5; font-weight:700; white-space:nowrap; }
 td img { width:120px; border-radius:6px; cursor:zoom-in; display:block; }
 small { color:var(--soluk); }
 .s { font-weight:700; padding:3px 9px; border-radius:99px; border:1px solid; font-size:12px; }
@@ -108,7 +109,7 @@ function ciz() {
       : `<small>Konum yok<br>${e(k.kaynak)}, kare ${e(k.kare_no)}</small>`;
     const secenek = (v, ad) => `<option value="${v}" ${k.onarim_durumu === v ? 'selected' : ''}>${ad}</option>`;
     return `<tr data-id="${k.id}" class="${k.onarim_durumu === 'Hatali Tespit' ? 'elenen' : ''}">
-      <td><b>#${k.id}</b></td>
+      <td><b>#${k.id}</b>${k.onceki_onarim ? `<br><small class="tekrar" title="Onarılan #${e(k.onceki_onarim)} noktasında yeniden hasar">↻ #${e(k.onceki_onarim)} tekrar</small>` : ''}</td>
       <td><img src="${resim(k)}" loading="lazy" alt="Hasar ${k.id}"></td>
       <td><span class="s ${e(k.siddet)}">${AD[k.siddet] || e(k.siddet)}</span><br><small>${e(m.sla_suresi)}</small></td>
       <td>${Math.round(m.tahmini_genislik_cm)} × ${Math.round(m.tahmini_uzunluk_cm)} cm<br><small>güven ${e(k.guven)}</small></td>
@@ -142,6 +143,7 @@ function kartlar(o) {
     ['Asfalt', m.toplam_gereken_asfalt_kg.toLocaleString('tr-TR') + ' kg'],
     ['Bekleyen / Atanan / Onarılan', `${d.Beklemede} / ${d['Ekibe Atandi']} / ${d.Onarildi}`],
     ['Yanlış alarm (sayılmaz)', d['Hatali Tespit']],
+    ['Onarım sonrası tekrar', o.tekrar_eden_onarim],
   ].map(([a, v]) => `<div class="kart"><span>${a}</span><b>${e(v)}</b></div>`).join('');
 }
 

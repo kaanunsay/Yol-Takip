@@ -26,6 +26,7 @@ class CBSAktarici:
                 "guven_skoru": k["guven_skoru"], "zaman": k["zaman"], "kaynak": k["kaynak"],
                 "kare_no": k["kare_no"], "onarim_durumu": k["onarim_durumu"], "ekip_notu": k["ekip_notu"],
                 "kanit_dosyasi": k["kanit_dosyasi"], "gecis_sayisi": k["gecis_sayisi"],
+                "onceki_onarim": k["onceki_onarim"],
                 "konum_aciklama": gps["konum_aciklama"] if gps else "",
                 "konum_simule": bool(gps and gps["simule"]),
                 **k["muhendislik"],

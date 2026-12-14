@@ -12,12 +12,12 @@ import config
 from cbs_aktarim import CBSAktarici
 from geometri import aktif_yatay_sinirlar
 from tespit_motoru import SIDDET_RENKLERI
-from veritabani import VeritabaniYoneticisi
+from veritabani import VeritabaniYoneticisi, mesafe_metre
 
 CSV_ALANLARI = [
     "id", "tur", "siddet", "guven", "genislik_cm", "uzunluk_cm", "alan_m2", "gereken_asfalt_kg",
     "tahmini_maliyet_tl", "sla_suresi", "onarim_durumu", "ekip_notu", "zaman", "kaynak", "kare_no",
-    "enlem", "boylam", "konum_aciklama", "konum_simule", "gecis_sayisi", "kanit_dosyasi",
+    "enlem", "boylam", "konum_aciklama", "konum_simule", "gecis_sayisi", "kanit_dosyasi", "onceki_onarim",
 ]
 
 
@@ -51,7 +51,7 @@ def csv_metni(kayitlar):
             "kaynak": k["kaynak"], "kare_no": k["kare_no"], "enlem": gps.get("enlem"),
             "boylam": gps.get("boylam"), "konum_aciklama": gps.get("konum_aciklama"),
             "konum_simule": "evet" if gps.get("simule") else "", "gecis_sayisi": k["gecis_sayisi"],
-            "kanit_dosyasi": k["kanit_dosyasi"],
+            "kanit_dosyasi": k["kanit_dosyasi"], "onceki_onarim": k["onceki_onarim"],
         }
         yazici.writerow({a: _hucre(v) for a, v in satir.items()})
     return "﻿" + tampon.getvalue()
@@ -82,6 +82,7 @@ class RaporlamaYoneticisi:
         self.oturum = time.strftime("%Y%m%d_%H%M%S")
         self._eslesme = {}      # motor hasar_id -> veritabanı id
         self._acilanlar = set()  # bu çalışmada eklenen kayıtlar
+        self._tekrar_acilan = set()  # bu turda "yeniden bozuldu" denen onarılmış kayıtlar
         self._kanit_kalite = {}  # veritabanı id -> bu oturumdaki en iyi fotoğraf kalitesi
         self.video_dosyasi = False
         self.yeni_sayisi = 0
@@ -91,6 +92,7 @@ class RaporlamaYoneticisi:
         """Video başa sardığında motor kimlikleri sıfırlanır."""
         self._eslesme.clear()
         self._acilanlar.clear()
+        self._tekrar_acilan.clear()
 
     def iz_bitti(self, motor_id, iz):
         """İz kapanınca yolunu saklar; video ise eski bir kaydın kopyası mı diye bakar.
@@ -157,8 +159,9 @@ class RaporlamaYoneticisi:
         if video_sn is not None:
             eski = self.veritabani.izle_eslesen(self.kaynak_kimligi, t["yol_izi"], haric=self._acilanlar)
             mevcut = self.veritabani.getir(eski) if eski is not None else None
+        onarilan = None
         if mevcut is None and konum and not konum["simule"]:
-            mevcut = self.veritabani.yakinda_bul(konum["enlem"], konum["boylam"], haric=haric)
+            mevcut, onarilan = self._konumdan_bul(konum, haric)
             if mevcut is not None:
                 self.veritabani.guncelle(mevcut["id"], {"gecis_sayisi": mevcut["gecis_sayisi"] + 1})
 
@@ -177,13 +180,34 @@ class RaporlamaYoneticisi:
             "konum_aciklama": konum.get("konum_aciklama"), "konum_simule": konum.get("simule"),
             "hiz_kmh": konum.get("hiz_kmh"), "sla": muh["sla_suresi"],
             "yol_izi": json.dumps(t["yol_izi"]),
+            "onceki_onarim": onarilan["id"] if onarilan else None,
         })
         self._eslesme[t["hasar_id"]] = hasar_id
         self._acilanlar.add(hasar_id)
+        if onarilan:
+            self._tekrar_acilan.add(onarilan["id"])
         self.yeni_sayisi += 1
         self.veritabani.guncelle(hasar_id, {"kanit_dosyasi": self.kanit_fotografi_kaydet(kare, t, hasar_id)})
         self._kanit_kalite[hasar_id] = self._kalite(t)
         return self.veritabani.getir(hasar_id), True
+
+    def _konumdan_bul(self, konum, haric):
+        """(aynı açık kayıt, None) ya da (None, yeniden bozulan onarılmış kayıt)."""
+        enlem, boylam = konum["enlem"], konum["boylam"]
+        acik = self.veritabani.yakinda_bul(enlem, boylam, haric=haric)
+        # Bir onarım bir turda bir kez işaretlenir: sık çukurlu yolda uyarı yağmasın.
+        onarilan = self.veritabani.yakinda_bul(
+            enlem, boylam, haric=haric | self._tekrar_acilan, metre=config.ONARIM_KONTROL_METRE, onarilmis=True)
+        if onarilan is None:
+            return acik, None
+
+        def uzaklik(k):
+            return mesafe_metre(enlem, boylam, k["gps"]["enlem"], k["gps"]["boylam"])
+
+        # Onarım sonrası açılmış takip kaydı varsa yine ona say; yoksa yakın olan kazanır.
+        if acik is not None and (acik["onceki_onarim"] or uzaklik(acik) <= uzaklik(onarilan)):
+            return acik, None
+        return None, onarilan
 
     @staticmethod
     def _olcu_alanlari(t):

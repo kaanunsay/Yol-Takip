@@ -9,6 +9,7 @@ import time
 import cv2
 
 import config
+from gps_canli import CanliGPS
 from kamera_yoneticisi import KameraYoneticisi
 from kesintisiz_servis import CanliYayinTamponu, SistemSaglikIzleyici
 from kurumsal_rapor import KurumsalRaporUretici
@@ -26,13 +27,16 @@ class YolHasarTespitSistemi:
                  yol_ust_sinir_orani=None, headless=False, kaydet_video=None, max_kare=None,
                  dongu=False, web_panel=False, web_port=None, gps_izi=None, gps_simulasyon=False,
                  gps_kaymasi=0.0, sifirla=False, ufuk_orani=None, kamera_yuksekligi=None,
-                 panel_bekle=False, motor=None, hassas=False):
+                 panel_bekle=False, motor=None, hassas=False, gps_canli=None, gps_baud=9600):
         config.klasorleri_hazirla()
         self.headless = bool(headless)
         self.max_kare = max_kare if max_kare and max_kare > 0 else None
         self.web_panel = bool(web_panel)
         self.web_port = int(web_port or config.WEB_PANEL_PORT)
         self.panel_bekle = panel_bekle
+        if gps_canli and (gps_izi or gps_simulasyon):
+            raise ValueError("--gps-canli, --gps ve --gps-simulasyon birlikte kullanılamaz.")
+        self.gps = CanliGPS(gps_canli, baud=gps_baud) if gps_canli else None
 
         self.kamera = KameraYoneticisi(kaynak=kaynak, dongu=dongu)
         self.motor = motor or TespitMotoru(
@@ -81,6 +85,8 @@ class YolHasarTespitSistemi:
             sunucu, url = arka_planda_web_panel_baslat(port=self.web_port)
             print(f"[WEB PANELİ]  : {url}")
 
+        if self.gps is not None:
+            self.gps.baslat()
         baslangic = time.perf_counter()
         yki_toplam, yki_min, ardisik_hata, tur_no = 0, 100, 0, 0
         seviye = "Cok Iyi"
@@ -94,6 +100,8 @@ class YolHasarTespitSistemi:
                     print("[UYARI]       : GPS SİMÜLASYONU açık. Koordinatlar gerçek değil.")
                 elif self.telemetri.iz is None and not ky.canli_mi:
                     print("[BİLGİ]       : GPS izi verilmedi; kayıtlar konumsuz olacak (--gps iz.gpx).")
+                if self.gps is not None and not ky.canli_mi:
+                    print("[UYARI]       : Canlı GPS şu anki konumu verir; video dosyasının çekildiği yeri değil.")
                 print(f"[VERİ]        : {config.VERI_DIZINI}")
                 print("-" * 76)
                 self.saglik.log_yaz(f"Başladı. Kaynak: {ky.gorunen_ad}")
@@ -119,6 +127,10 @@ class YolHasarTespitSistemi:
                             konum = f"({k['gps']['enlem']}, {k['gps']['boylam']})" if k["gps"] else "konum yok"
                             print(f"  [HASAR #{k['id']}] kare {k['kare_no']:5d} | {k['siddet']:5s} | güven {k['guven']} | "
                                   f"{muh['tahmini_genislik_cm']:.0f}x{muh['tahmini_uzunluk_cm']:.0f} cm | {konum}")
+                            if k["onceki_onarim"]:
+                                uyari = f"#{k['id']}: onarılan #{k['onceki_onarim']} noktasında yeniden hasar"
+                                print(f"  [ONARIM KONTROLÜ] {uyari}")
+                                self.saglik.log_yaz(uyari, "UYARI")
                         self._izleri_kapat(sonuc["biten_izler"])
                         ardisik_hata = 0
                     except Exception as exc:  # tek bozuk kare 7/24 çalışmayı düşürmesin
@@ -160,6 +172,8 @@ class YolHasarTespitSistemi:
             print(f"[HATA] {exc}", file=sys.stderr)
             self.saglik.log_yaz(str(exc), "HATA")
         finally:
+            if self.gps is not None:
+                self.gps.durdur()
             if self._video is not None:
                 self._video.release()
                 self._video = None
@@ -265,6 +279,9 @@ def argumanlari_cozumle(argv=None):
     p.add_argument("--gps", help="GPS izi (.gpx ya da saniye,enlem,boylam CSV)")
     p.add_argument("--gps-kaymasi", type=float, default=0.0, help="Video başlangıcı GPS izinin kaçıncı saniyesi")
     p.add_argument("--gps-simulasyon", action="store_true", help="Demo için sahte Ankara koordinatı (işaretli)")
+    p.add_argument("--gps-canli", metavar="KAYNAK",
+                   help="NMEA GPS: udp://:10110, tcp://adres:port, /dev/tty... ya da COM3")
+    p.add_argument("--gps-baud", type=int, default=9600, help="Seri GPS hızı")
     p.add_argument("--headless", action="store_true", help="Pencere açmadan çalış")
     p.add_argument("--kaydet-video", nargs="?", const=True, help="İşlenmiş videoyu veri/ciktilar/ içine kaydet")
     p.add_argument("--max-kare", "--maks-kare", dest="max_kare", type=int)
@@ -295,7 +312,7 @@ def main(argv=None):
             max_kare=a.max_kare, dongu=a.dongu, web_panel=a.web_panel, web_port=a.port,
             gps_izi=a.gps, gps_simulasyon=a.gps_simulasyon, gps_kaymasi=a.gps_kaymasi,
             sifirla=a.sifirla, ufuk_orani=a.ufuk, kamera_yuksekligi=a.kamera_yuksekligi,
-            panel_bekle=a.panel_bekle, hassas=a.hassas,
+            panel_bekle=a.panel_bekle, hassas=a.hassas, gps_canli=a.gps_canli, gps_baud=a.gps_baud,
         )
         ozet = sistem.calistir()
     except (FileNotFoundError, ValueError, RuntimeError, OSError) as exc:

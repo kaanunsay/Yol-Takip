@@ -23,7 +23,7 @@ _ALANLAR = (
     "tur", "siddet", "guven", "genislik_m", "uzunluk_m", "derinlik_cm", "alan_m2", "asfalt_kg",
     "maliyet_tl", "sla", "kaynak", "kaynak_kimligi", "oturum", "kare_no", "video_sn", "zaman",
     "enlem", "boylam", "konum_aciklama", "konum_simule", "hiz_kmh", "kutu", "kanit_dosyasi",
-    "gecis_sayisi", "yol_izi",
+    "gecis_sayisi", "yol_izi", "onceki_onarim",
 )
 
 
@@ -63,10 +63,12 @@ class VeritabaniYoneticisi:
                     kutu TEXT, kanit_dosyasi TEXT, gecis_sayisi INTEGER DEFAULT 1,
                     onarim_durumu TEXT NOT NULL DEFAULT 'Beklemede',
                     ekip_notu TEXT NOT NULL DEFAULT '',
-                    guncellenme_zamani TEXT, yol_izi TEXT)"""
+                    guncellenme_zamani TEXT, yol_izi TEXT, onceki_onarim INTEGER)"""
             )
-            if "yol_izi" not in {s[1] for s in conn.execute("PRAGMA table_info(hasarlar)")}:
-                conn.execute("ALTER TABLE hasarlar ADD COLUMN yol_izi TEXT")
+            sutunlar = {s[1] for s in conn.execute("PRAGMA table_info(hasarlar)")}
+            for ad, tur in (("yol_izi", "TEXT"), ("onceki_onarim", "INTEGER")):  # eski veritabanları
+                if ad not in sutunlar:
+                    conn.execute(f"ALTER TABLE hasarlar ADD COLUMN {ad} {tur}")
             conn.execute("CREATE INDEX IF NOT EXISTS ix_kaynak ON hasarlar (kaynak_kimligi, kare_no)")
             conn.execute("CREATE INDEX IF NOT EXISTS ix_konum ON hasarlar (enlem, boylam)")
 
@@ -220,6 +222,7 @@ class VeritabaniYoneticisi:
             "gps": gps,
             "kanit_dosyasi": r["kanit_dosyasi"],
             "gecis_sayisi": r["gecis_sayisi"],
+            "onceki_onarim": r["onceki_onarim"],
             "onarim_durumu": r["onarim_durumu"],
             "ekip_notu": r["ekip_notu"],
             "guncellenme_zamani": r["guncellenme_zamani"],
@@ -242,13 +245,14 @@ class VeritabaniYoneticisi:
             satirlar = conn.execute(sorgu + " ORDER BY id", p).fetchall()
         return [self._sozluk(r) for r in satirlar]
 
-    def yakinda_bul(self, enlem, boylam, haric=(), metre=None):
-        """Gerçek GPS'te aynı noktadaki açık (onarılmamış) kayıt."""
+    def yakinda_bul(self, enlem, boylam, haric=(), metre=None, onarilmis=False):
+        """Gerçek GPS'te aynı noktadaki açık (ya da `onarilmis`) kayıt; en yakını."""
         metre = metre or config.COGRAFI_TEKILLESTIRME_METRE
         derece = metre / 111000.0 * 1.5
         with self._baglanti() as conn:
             satirlar = conn.execute(
-                "SELECT * FROM hasarlar WHERE konum_simule = 0 AND onarim_durumu != 'Onarildi' "
+                "SELECT * FROM hasarlar WHERE konum_simule = 0 "
+                f"AND onarim_durumu {'=' if onarilmis else '!='} 'Onarildi' "
                 "AND enlem BETWEEN ? AND ? AND boylam BETWEEN ? AND ?",
                 (enlem - derece, enlem + derece, boylam - derece * 2, boylam + derece * 2),
             ).fetchall()
@@ -278,6 +282,7 @@ class VeritabaniYoneticisi:
             "siddet_dagilimi": siddet,
             "durum_dagilimi": durum,
             "maliyet_ozeti": MuhendislikAnalizcisi.genel_maliyet_ozeti(kayitlar),
+            "tekrar_eden_onarim": sum(1 for k in kayitlar if k["onceki_onarim"] and k["onarim_durumu"] != "Onarildi"),
             "simule_konum_var": any(k["gps"] and k["gps"]["simule"] for k in kayitlar),
         }
 

@@ -42,6 +42,8 @@ class KurumsalRaporUretici:
         else:
             konum = f"<i>Konum yok</i><br><small>{e(str(k['kaynak']))}, kare {k['kare_no']}</small>"
         not_metni = f"<br><small>{e(k['ekip_notu'])}</small>" if k["ekip_notu"] else ""
+        if k["onceki_onarim"]:
+            not_metni += f"<br><small class='sim'>Onarılan #{k['onceki_onarim']} noktasında yeniden hasar; kontrol edin</small>"
         return (
             f"<tr><td><b>#{k['id']}</b><br><small>Öncelik {sira}</small></td><td>{resim}</td>"
             f"<td><span class='rozet {e(k['siddet'])}'>{_AD.get(k['siddet'], '')}</span><br><small>{e(muh['sla_suresi'] or '')}</small></td>"
@@ -55,7 +57,7 @@ class KurumsalRaporUretici:
         tumu = self.vt.tum_hasarlari_getir()
         ozet = self.vt.istatistik_ozeti(tumu)
         kayitlar = gecerli_hasarlar(tumu)
-        sirali = sorted(kayitlar, key=lambda k: (k["onarim_durumu"] == "Onarildi", _ONCELIK.get(k["siddet"], 3), -k["guven_skoru"], k["id"]))
+        sirali = sorted(kayitlar, key=lambda k: (k["onarim_durumu"] == "Onarildi", not k["onceki_onarim"], _ONCELIK.get(k["siddet"], 3), -k["guven_skoru"], k["id"]))
         satirlar = "\n".join(self._satir(i, k) for i, k in enumerate(sirali, 1)) or "<tr><td colspan='8'>Kayıt yok.</td></tr>"
         s, d, m = ozet["siddet_dagilimi"], ozet["durum_dagilimi"], ozet["maliyet_ozeti"]
         uyari = ("<p class='uyari'><b>Dikkat:</b> Bu rapordaki bazı konumlar SİMÜLASYONDUR; sahaya ekip göndermek için kullanmayın.</p>"

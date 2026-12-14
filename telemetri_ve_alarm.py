@@ -85,7 +85,7 @@ class TelemetriSaglayici:
     def _canli(self):
         """Harici bir GPS istemcisinin yazdığı dosya; bayatsa kullanılmaz."""
         try:
-            if time.time() - os.path.getmtime(self.canli_dosya) > self.gecerlilik_sn:
+            if time.time() - os.path.getmtime(self.canli_dosya) > min(self.gecerlilik_sn, config.CANLI_GPS_GECERLILIK_SN):
                 return None
             with open(self.canli_dosya, encoding="utf-8") as f:
                 v = json.load(f)

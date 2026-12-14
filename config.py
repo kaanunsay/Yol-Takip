@@ -75,6 +75,8 @@ ORTA_ESIK_M = 0.30
 BUYUK_ESIK_M = 0.60
 
 COGRAFI_TEKILLESTIRME_METRE = 4.0  # gerçek GPS'te bu yarıçaptaki kayıt aynı çukurdur
+ONARIM_KONTROL_METRE = 5.0       # "onarıldı" kaydının bu yakınında yeniden hasar -> işaretle
+CANLI_GPS_GECERLILIK_SN = 3.0    # canlı konum bundan eskiyse kullanılmaz (50 km/s'de 3 sn = 42 m)
 WEB_PANEL_PORT = 8080
 
 

@@ -95,6 +95,28 @@ class UctanUca(unittest.TestCase):
         vt.durum_guncelle(i, "Ekibe Atandi")
         self.assertFalse(vt.sil(i))
 
+    def test_onarilan_yerde_yeniden_hasar_isaretlenir(self):
+        iz = gecici_yol("iz.csv")
+        with open(iz, "w") as f:
+            f.write("saniye,enlem,boylam\n0,39.9,32.8\n10,39.9,32.8\n")
+
+        def gec(kayma):  # her geçiş ayrı bir video, aynı konum
+            video = video_yaz(gecici_yol(f"gecis{kayma}.avi"), 12, cukurlar=((300 + kayma, 190),))
+            YolHasarTespitSistemi(kaynak=video, headless=True, gps_izi=iz,
+                                  motor=TespitMotoru(model=SahteModel())).calistir()
+            return VeritabaniYoneticisi().tum_hasarlari_getir()
+
+        vt = VeritabaniYoneticisi()
+        self.assertIsNone(gec(0)[0]["onceki_onarim"])
+        vt.durum_guncelle(1, "Onarildi")
+        kayitlar = gec(10)
+        self.assertEqual([k["onceki_onarim"] for k in kayitlar], [None, 1])
+        self.assertEqual(vt.istatistik_ozeti()["tekrar_eden_onarim"], 1)
+        kayitlar = gec(20)  # üçüncü geçiş takip kaydına sayılır, üçüncü kayıt açılmaz
+        self.assertEqual((len(kayitlar), kayitlar[1]["gecis_sayisi"]), (2, 2))
+        with open(KurumsalRaporUretici().rapor_olustur(), encoding="utf-8") as f:
+            self.assertIn("Onarılan #1 noktasında", f.read())
+
     def test_video_dongusu_cogaltmaz(self):
         ozet = calistir(self.video, dongu=True, max_kare=60)
         self.assertEqual(ozet["toplam_kayit"], 1)
