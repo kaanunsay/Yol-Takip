@@ -55,6 +55,12 @@ def kutu_tasi(kutu, H):
     return yeni
 
 
+def arac_duruyor(H, esik=0.4):
+    """Yol bölgesindeki örnek noktalar yerinde kalıyorsa araç duruyordur."""
+    noktalar = np.float32([[200, 200], [440, 200], [120, 300], [520, 300]]).reshape(-1, 1, 2)
+    return float(np.abs(cv2.perspectiveTransform(noktalar, H) - noktalar).max()) < esik
+
+
 class Iz:
     def __init__(self, iz_no, kutu, guven, tur, kare_no):
         self.no = iz_no
@@ -108,6 +114,7 @@ class Takipci:
     def guncelle(self, tespitler, H, kare_no, alt_sinir):
         """`tespitler`: [(kutu, güven, tür)]. Bu karede eşleşen/açılan izleri döndürür."""
         tahminler = {iz.no: iz.tahminler(H) for iz in self.izler}
+        duruyor = H is not None and arac_duruyor(H)
 
         adaylar = []
         for i, (kutu, _, _) in enumerate(tespitler):
@@ -128,7 +135,8 @@ class Takipci:
 
         for iz in self.izler:
             if iz.no not in kullanilan_iz:
-                iz.kayip += 1
+                if not (duruyor and iz.onayli):  # beklerken tespit titrerse iz düşmesin
+                    iz.kayip += 1
                 iz.kutu = tahminler[iz.no][0]  # görünmese de yolla birlikte ilerlet
 
         for i, (kutu, guven, tur) in enumerate(tespitler):

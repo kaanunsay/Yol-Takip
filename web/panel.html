@@ -111,7 +111,7 @@ function ciz() {
       <td><img src="${resim(k)}" loading="lazy" alt="Hasar ${k.id}"></td>
       <td><span class="s ${e(k.siddet)}">${AD[k.siddet] || e(k.siddet)}</span><br><small>${e(m.sla_suresi)}</small></td>
       <td>${Math.round(m.tahmini_genislik_cm)} × ${Math.round(m.tahmini_uzunluk_cm)} cm<br><small>güven ${e(k.guven)}</small></td>
-      <td>${m.alan_m2} m² · ${m.gereken_asfalt_kg} kg<br><small>~${Math.round(m.tahmini_maliyet_tl).toLocaleString('tr-TR')} TL</small></td>
+      <td>${m.alan_m2.toLocaleString('tr-TR')} m² · ${m.gereken_asfalt_kg.toLocaleString('tr-TR')} kg<br><small>~${Math.round(m.tahmini_maliyet_tl).toLocaleString('tr-TR')} TL</small></td>
       <td>${konum}</td>
       <td><select class="durum" aria-label="Durum">${secenek('Beklemede', 'Beklemede')}${secenek('Ekibe Atandi', 'Ekibe atandı')}${secenek('Onarildi', 'Onarıldı')}</select>
         <input class="not" maxlength="500" placeholder="Ekip notu" value="${e(k.ekip_notu)}" aria-label="Ekip notu">
@@ -138,7 +138,7 @@ function kartlar(o) {
     ['Toplam hasar', o.toplam_kayit],
     ['Büyük / Orta / Küçük', `${s.Buyuk} / ${s.Orta} / ${s.Kucuk}`],
     ['Tahmini bütçe', Math.round(m.toplam_tahmini_maliyet_tl).toLocaleString('tr-TR') + ' TL'],
-    ['Asfalt', m.toplam_gereken_asfalt_kg + ' kg'],
+    ['Asfalt', m.toplam_gereken_asfalt_kg.toLocaleString('tr-TR') + ' kg'],
     ['Bekleyen / Atanan / Onarılan', `${d.Beklemede} / ${d['Ekibe Atandi']} / ${d.Onarildi}`],
   ].map(([a, v]) => `<div class="kart"><span>${a}</span><b>${e(v)}</b></div>`).join('');
 }

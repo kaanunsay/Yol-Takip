@@ -18,6 +18,7 @@ from tespit_motoru import TespitMotoru
 from veritabani import VeritabaniYoneticisi
 
 MAKS_ARDISIK_HATA = 30
+RAPOR_TAZELEME_SN = 60
 
 
 class YolHasarTespitSistemi:
@@ -97,6 +98,7 @@ class YolHasarTespitSistemi:
                 print("-" * 76)
                 self.saglik.log_yaz(f"Başladı. Kaynak: {ky.gorunen_ad}")
                 islenen = 0
+                son_rapor, raporlanan = time.monotonic(), 0
                 while self.max_kare is None or ky.kare_no < self.max_kare:
                     kare_baslangic = time.perf_counter()
                     ok, kare = ky.kare_oku()
@@ -130,6 +132,12 @@ class YolHasarTespitSistemi:
                     yki_toplam += yki
                     yki_min = min(yki_min, yki)
                     self.alarm.kontrol_et_ve_tetikle(sonuc["tespitler"], ky.kare_no)
+                    if self.raporlayici.yeni_sayisi > raporlanan and time.monotonic() - son_rapor > RAPOR_TAZELEME_SN:
+                        son_rapor, raporlanan = time.monotonic(), self.raporlayici.yeni_sayisi
+                        try:
+                            dosya_raporlarini_yaz(self.veritabani)
+                        except OSError as exc:  # dosya Excel'de açık olabilir
+                            self.saglik.log_yaz(f"Rapor yazılamadı: {exc}", "UYARI")
                     oturum = self.raporlayici.yeni_sayisi + self.raporlayici.tekrar_sayisi
                     self.saglik.durum_guncelle(
                         islenen_kare=islenen, anlik_fps=round(ky.anlik_fps, 1), toplam_hasar=oturum,

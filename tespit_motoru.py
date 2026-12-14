@@ -93,7 +93,7 @@ class TespitMotoru:
         self.toplam_ham_tespit = 0
         self.elenen_roi_sayisi = 0
         self.elenen_boyut_sayisi = 0
-        self._aktif = None  # pillarbox sınırları
+        self._aktif = geometri.AktifAlan()  # siyah bant sınırları
 
     @property
     def aktif_takipler(self):
@@ -130,7 +130,7 @@ class TespitMotoru:
     def ham_tespit(self, kare, aktif=None):
         """Takipsiz, tek karedeki geçerli kutular: [(kutu, güven, tür)]."""
         h, w = kare.shape[:2]
-        aktif = aktif or geometri.aktif_yatay_sinirlar(kare)
+        aktif = aktif or geometri.aktif_yatay_sinirlar(kare) or (0, w)
         x0 = aktif[0]
         sonuc = self.model.predict(
             source=kare[:, aktif[0]:aktif[1]],
@@ -182,10 +182,7 @@ class TespitMotoru:
             kare_no = self.islenen_kare_sayisi
         h, w = kare.shape[:2]
 
-        aktif = geometri.aktif_yatay_sinirlar(kare)
-        if self._aktif is None or aktif[1] - aktif[0] > self._aktif[1] - self._aktif[0]:
-            self._aktif = aktif  # karanlık kareler sınırı daraltmasın
-        aktif = self._aktif
+        aktif = self._aktif.guncelle(kare)
         ust, alt = int(h * self.yol_ust_sinir_orani), int(h * self.yol_alt_sinir_orani)
 
         H = self.hareket.guncelle(kare, (aktif[0], ust, aktif[1], alt))

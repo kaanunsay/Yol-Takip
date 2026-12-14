@@ -161,7 +161,7 @@ class RaporlamaYoneticisi:
     def kanit_fotografi_kaydet(self, kare, t, hasar_id):
         """Hasarın çevresini yol bağlamıyla kırpar; veri klasörüne göre yolu döndürür."""
         h, w = kare.shape[:2]
-        sol, sag = aktif_yatay_sinirlar(kare)
+        sol, sag = aktif_yatay_sinirlar(kare) or (0, w)
         x1, y1, x2, y2 = t["kutu"]
         olcek = max(1.0, w / 640.0)
         kw = int(min(sag - sol, max(240 * olcek, (x2 - x1) * 4)))

@@ -38,13 +38,40 @@ def merkez_mesafesi(a, b):
 
 
 def aktif_yatay_sinirlar(kare, esik=14.0):
-    """Sağ/soldaki siyah bantları (pillarbox) dışarıda bırakan [x1, x2)."""
+    """Sağ/soldaki siyah bantları (pillarbox) dışarıda bırakan [x1, x2); kare karanlıksa None."""
     genislik = kare.shape[1]
     sutunlar = kare.mean(axis=(0, 2)) if kare.ndim == 3 else kare.mean(axis=0)
     dolu = np.where(sutunlar > esik)[0]
-    if len(dolu) < genislik * 0.4:  # gece/tünel: bant sanma
-        return 0, genislik
+    if len(dolu) < genislik * 0.4:  # gece/tünel: buradan bant sınırı çıkarılamaz
+        return None
     return int(dolu[0]), int(dolu[-1]) + 1
+
+
+class AktifAlan:
+    """Bant sınırını ancak art arda `sabir` kare aynı görülünce değiştirir."""
+
+    def __init__(self, sabir=15, pay=3):
+        self.sabir, self.pay = sabir, pay
+        self.sinir = self._aday = None
+        self._sayac = 0
+
+    def _ayni(self, a, b):
+        return b is not None and abs(a[0] - b[0]) <= self.pay and abs(a[1] - b[1]) <= self.pay
+
+    def guncelle(self, kare):
+        yeni = aktif_yatay_sinirlar(kare)
+        if yeni is None:
+            return self.sinir or (0, kare.shape[1])
+        if self.sinir is None:
+            self.sinir = yeni
+        elif self._ayni(yeni, self.sinir):
+            self._sayac = 0
+        else:
+            self._sayac = self._sayac + 1 if self._ayni(yeni, self._aday) else 1
+            self._aday = yeni
+            if self._sayac >= self.sabir:
+                self.sinir, self._sayac = yeni, 0
+        return self.sinir
 
 
 class YerDuzlemi:

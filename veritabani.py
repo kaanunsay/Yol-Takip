@@ -8,7 +8,6 @@ import argparse
 import json
 import math
 import os
-import shutil
 import sqlite3
 import time
 from contextlib import contextmanager
@@ -119,9 +118,12 @@ class VeritabaniYoneticisi:
     def yedekle_ve_sifirla(self):
         """Yalnızca açıkça istenince (--sifirla). Silmeden önce yedek alır."""
         yedek = f"{self.db_yolu}.yedek_{time.strftime('%Y%m%d_%H%M%S')}"
-        with self._baglanti() as conn:
-            conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-        shutil.copy2(self.db_yolu, yedek)
+        with self._baglanti() as conn:  # WAL'daki son yazılar dahil tutarlı kopya
+            hedef = sqlite3.connect(yedek)
+            try:
+                conn.backup(hedef)
+            finally:
+                hedef.close()
         with self._baglanti() as conn:
             conn.execute("DELETE FROM hasarlar")
         return yedek

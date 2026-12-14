@@ -24,7 +24,18 @@ class Geometri(unittest.TestCase):
         kare = np.zeros((360, 640, 3), np.uint8)
         kare[:, 80:560] = 120
         self.assertEqual(geometri.aktif_yatay_sinirlar(kare), (80, 560))
-        self.assertEqual(geometri.aktif_yatay_sinirlar(np.zeros((360, 640, 3), np.uint8)), (0, 640))
+        self.assertIsNone(geometri.aktif_yatay_sinirlar(np.zeros((360, 640, 3), np.uint8)))
+
+    def test_tek_karanlik_ya_da_tam_kare_bandi_bozmaz(self):
+        bantli = np.zeros((360, 640, 3), np.uint8)
+        bantli[:, 80:560] = 120
+        alan = geometri.AktifAlan(sabir=3)
+        siyah, tam = np.zeros_like(bantli), np.full_like(bantli, 120)
+        for kare in (bantli, siyah, tam, bantli, tam, bantli):
+            self.assertEqual(alan.guncelle(kare), (80, 560))
+        for _ in range(3):
+            son = alan.guncelle(tam)
+        self.assertEqual(son, (0, 640), "kalıcı değişiklik benimsenmeli")
 
     def test_uzaktaki_ayni_piksel_daha_buyuk_cukurdur(self):
         d = geometri.YerDuzlemi(640, 360)
@@ -85,6 +96,13 @@ class Takip(unittest.TestCase):
         for i in range(8):
             m.kare_isle(yol_karesi(i * 4, cukurlar), i + 1)
         self.assertEqual(m.toplam_hasar_sayaci, 2)
+
+    def test_dururken_tespit_titrese_de_tek_kayit(self):
+        m = motor()
+        dolu, bos = yol_karesi(0), yol_karesi(0, ())
+        for i in range(1, 121):  # 40 kare görünür, 60 kare kaybolur, geri gelir
+            m.kare_isle(bos if 40 < i <= 100 else dolu, i)
+        self.assertEqual(m.toplam_hasar_sayaci, 1)
 
     def test_tek_karelik_parazit_sayilmaz(self):
         m = motor()

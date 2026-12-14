@@ -93,6 +93,15 @@ class UctanUca(unittest.TestCase):
         with self.assertRaises(FileNotFoundError):
             KameraYoneticisi("olmayan_video.mp4")
 
+    def test_kopan_canli_kaynak_yeniden_acilir_ve_sonunda_biter(self):
+        ky = KameraYoneticisi(self.video, maks_yeniden_deneme=1, yeniden_deneme_bekleme_sn=0.01)
+        ky.canli_mi = True  # dosya bitince bağlantı kopmuş gibi davranır
+        with ky:
+            okunan = 0
+            while ky.kare_oku()[0] and okunan < 200:
+                okunan += 1
+        self.assertGreater(okunan, 0)
+
     def test_parola_gorunen_ada_yazilmaz(self):
         ad = KameraYoneticisi("rtsp://admin:gizli@10.0.0.5/akis").gorunen_ad
         self.assertNotIn("gizli", ad)

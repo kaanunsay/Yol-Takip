@@ -4,6 +4,7 @@ import threading
 import unittest
 
 from testler.ortak import veriyi_temizle
+from kamera_yoneticisi import KameraYoneticisi
 from testler.test_kayit import kayit
 from veritabani import VeritabaniYoneticisi
 from web_panel import PanelSunucusu
@@ -61,6 +62,19 @@ class YerelPanel(Panel):
     def test_dizin_disina_cikilamaz(self):
         for yol in ("/kanitlar/../yol_hasar.db", "/kanitlar/..%2Fyol_hasar.db", "/../config.py", "/config.py"):
             self.assertEqual(self.istek("GET", yol)[0].status, 404, yol)
+
+
+class CanliAkis(Panel):
+    """Panelin MJPEG yayını gerçek bir ağ kamerası gibi okunur."""
+
+    def test_http_akisindan_kare(self):
+        kamera = KameraYoneticisi(f"http://127.0.0.1:{self.port}/video_feed", maks_yeniden_deneme=1)
+        with kamera as ky:
+            self.assertTrue(ky.canli_mi)
+            okunan = [ky.kare_oku() for _ in range(2)]
+        self.assertTrue(all(ok for ok, _ in okunan))
+        self.assertEqual(okunan[0][1].shape, (360, 640, 3))
+        self.assertIsNone(ky.video_sn)
 
 
 class AgaAcikPanel(Panel):
