@@ -110,6 +110,20 @@ python araclar/egitim.py hazirla        # taslak etiket üretir
 python araclar/egitim.py egit --epochs 30
 ```
 
+### İnceledikçe veri biriktirmek
+
+Panelde her kayda bakıp durumunu işaretleyin: gerçek hasarı ekibe atayın, hasar olmayanı **Yanlış alarm** yapın. Yanlış alarmlar bütçeden, haritadan ve saha raporundan düşer. Sonra:
+
+```bash
+python araclar/egitim.py disa-aktar   # veri/egitim/inceleme/ altında YOLO veri seti
+python araclar/egitim.py egit --data veri/egitim/inceleme/data.yaml
+python degerlendir.py --model veri/egitim/sonuclar/cukur/weights/best.pt
+```
+
+Modelin **kaçırdığı** çukurlar bu etiketlerde yoktur; eğitmeden önce bir etiketleme aracında ekleyin.
+
+Bunun için her yeni kayıtta çizimsiz karenin tamamı `veri/kareler/` altında saklanır. Bu karelerde plaka ve yüz görünebilir; saklanmasını istemiyorsanız `YOL_HAM_KARE=0` ile çalıştırın.
+
 ## Yapı
 
 | Dosya | Görevi |

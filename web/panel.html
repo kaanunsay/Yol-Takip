@@ -28,6 +28,7 @@ section { overflow:hidden; } section > h2 { margin:0; padding:10px 14px; font-si
 #harita, .video { height:400px; background:#1e293b; } .video img { width:100%; height:100%; object-fit:contain; background:#000; }
 .tablo { max-height:520px; overflow:auto; }
 table { width:100%; border-collapse:collapse; } th { position:sticky; top:0; background:#0f172a; color:var(--soluk); text-align:left; } th,td { padding:8px 10px; border-bottom:1px solid #ffffff12; vertical-align:middle; }
+tr.elenen td:not(:last-child) { opacity:.4; }
 td img { width:120px; border-radius:6px; cursor:zoom-in; display:block; }
 small { color:var(--soluk); }
 .s { font-weight:700; padding:3px 9px; border-radius:99px; border:1px solid; font-size:12px; }
@@ -65,7 +66,7 @@ dialog img { width:100%; border-radius:8px; }
       <span>
         <input id="ara" type="search" placeholder="#ID, bölge, not" aria-label="Ara">
         <select id="f-siddet" aria-label="Şiddet"><option value="">Tüm şiddetler</option><option value="Buyuk">Büyük</option><option value="Orta">Orta</option><option value="Kucuk">Küçük</option></select>
-        <select id="f-durum" aria-label="Durum"><option value="">Tüm durumlar</option><option value="Beklemede">Beklemede</option><option value="Ekibe Atandi">Ekibe atandı</option><option value="Onarildi">Onarıldı</option></select>
+        <select id="f-durum" aria-label="Durum"><option value="">Tüm durumlar</option><option value="Beklemede">Beklemede</option><option value="Ekibe Atandi">Ekibe atandı</option><option value="Onarildi">Onarıldı</option><option value="Hatali Tespit">Hatalı tespit</option></select>
       </span>
     </h2>
     <div class="tablo"><table>
@@ -106,23 +107,23 @@ function ciz() {
       ? `${g.enlem.toFixed(6)}, ${g.boylam.toFixed(6)}<br><small>${e(g.konum_aciklama)}</small>`
       : `<small>Konum yok<br>${e(k.kaynak)}, kare ${e(k.kare_no)}</small>`;
     const secenek = (v, ad) => `<option value="${v}" ${k.onarim_durumu === v ? 'selected' : ''}>${ad}</option>`;
-    return `<tr data-id="${k.id}">
+    return `<tr data-id="${k.id}" class="${k.onarim_durumu === 'Hatali Tespit' ? 'elenen' : ''}">
       <td><b>#${k.id}</b></td>
       <td><img src="${resim(k)}" loading="lazy" alt="Hasar ${k.id}"></td>
       <td><span class="s ${e(k.siddet)}">${AD[k.siddet] || e(k.siddet)}</span><br><small>${e(m.sla_suresi)}</small></td>
       <td>${Math.round(m.tahmini_genislik_cm)} × ${Math.round(m.tahmini_uzunluk_cm)} cm<br><small>güven ${e(k.guven)}</small></td>
       <td>${m.alan_m2.toLocaleString('tr-TR')} m² · ${m.gereken_asfalt_kg.toLocaleString('tr-TR')} kg<br><small>~${Math.round(m.tahmini_maliyet_tl).toLocaleString('tr-TR')} TL</small></td>
       <td>${konum}</td>
-      <td><select class="durum" aria-label="Durum">${secenek('Beklemede', 'Beklemede')}${secenek('Ekibe Atandi', 'Ekibe atandı')}${secenek('Onarildi', 'Onarıldı')}</select>
+      <td><select class="durum" aria-label="Durum">${secenek('Beklemede', 'Beklemede')}${secenek('Ekibe Atandi', 'Ekibe atandı')}${secenek('Onarildi', 'Onarıldı')}${secenek('Hatali Tespit', 'Hatalı tespit')}</select>
         <input class="not" maxlength="500" placeholder="Ekip notu" value="${e(k.ekip_notu)}" aria-label="Ekip notu">
-        <button class="kaydet">Kaydet</button></td></tr>`;
+        <button class="kaydet">Kaydet</button>${k.onarim_durumu === 'Hatali Tespit' ? '' : ' <button class="hatali" title="Bu bir hasar değil">Yanlış alarm</button>'}</td></tr>`;
   }).join('') || '<tr><td colspan="7"><small>Kayıt yok.</small></td></tr>';
 
   if (!katman) return;
   katman.clearLayers();
   const noktalar = [];
   for (const k of liste) {
-    if (!k.gps) continue;
+    if (!k.gps || k.onarim_durumu === 'Hatali Tespit') continue;
     noktalar.push([k.gps.enlem, k.gps.boylam]);
     L.circleMarker([k.gps.enlem, k.gps.boylam], { radius: 7, weight: 2, color: '#fff', dashArray: k.gps.simule ? '3 3' : null, fillColor: RENK[k.siddet], fillOpacity: 0.9 })
       .bindPopup(`<b>Hasar #${k.id}</b> (${AD[k.siddet]})<br>${k.gps.simule ? '<b>SİMÜLE KONUM</b><br>' : ''}${e(k.gps.konum_aciklama)}<br><img src="${resim(k)}" width="200" alt="">`)
@@ -140,6 +141,7 @@ function kartlar(o) {
     ['Tahmini bütçe', Math.round(m.toplam_tahmini_maliyet_tl).toLocaleString('tr-TR') + ' TL'],
     ['Asfalt', m.toplam_gereken_asfalt_kg.toLocaleString('tr-TR') + ' kg'],
     ['Bekleyen / Atanan / Onarılan', `${d.Beklemede} / ${d['Ekibe Atandi']} / ${d.Onarildi}`],
+    ['Yanlış alarm (sayılmaz)', d['Hatali Tespit']],
   ].map(([a, v]) => `<div class="kart"><span>${a}</span><b>${e(v)}</b></div>`).join('');
 }
 
@@ -166,8 +168,9 @@ async function yukle() {
 
 $('govde').addEventListener('click', async (olay) => {
   if (olay.target.tagName === 'IMG') { $('buyuk').querySelector('img').src = olay.target.src; $('buyuk').showModal(); return; }
-  if (!olay.target.classList.contains('kaydet')) return;
   const satir = olay.target.closest('tr');
+  if (olay.target.classList.contains('hatali')) satir.querySelector('.durum').value = 'Hatali Tespit';
+  else if (!olay.target.classList.contains('kaydet')) return;
   const yanit = await fetch('/api/durum', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ id: Number(satir.dataset.id), onarim_durumu: satir.querySelector('.durum').value, ekip_notu: satir.querySelector('.not').value }),

@@ -7,11 +7,11 @@ import os
 import time
 
 import config
-from veritabani import VeritabaniYoneticisi
+from veritabani import VeritabaniYoneticisi, gecerli_hasarlar
 
 _ONCELIK = {"Buyuk": 0, "Orta": 1, "Kucuk": 2}
 _AD = {"Buyuk": "BÜYÜK", "Orta": "ORTA", "Kucuk": "KÜÇÜK", "Beklemede": "Beklemede",
-       "Ekibe Atandi": "Ekibe atandı", "Onarildi": "Onarıldı"}
+       "Ekibe Atandi": "Ekibe atandı", "Onarildi": "Onarıldı", "Hatali Tespit": "Hatalı tespit"}
 
 
 class KurumsalRaporUretici:
@@ -52,8 +52,9 @@ class KurumsalRaporUretici:
         )
 
     def rapor_olustur(self):
-        kayitlar = self.vt.tum_hasarlari_getir()
-        ozet = self.vt.istatistik_ozeti(kayitlar)
+        tumu = self.vt.tum_hasarlari_getir()
+        ozet = self.vt.istatistik_ozeti(tumu)
+        kayitlar = gecerli_hasarlar(tumu)
         sirali = sorted(kayitlar, key=lambda k: (k["onarim_durumu"] == "Onarildi", _ONCELIK.get(k["siddet"], 3), -k["guven_skoru"], k["id"]))
         satirlar = "\n".join(self._satir(i, k) for i, k in enumerate(sirali, 1)) or "<tr><td colspan='8'>Kayıt yok.</td></tr>"
         s, d, m = ozet["siddet_dagilimi"], ozet["durum_dagilimi"], ozet["maliyet_ozeti"]

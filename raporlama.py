@@ -66,6 +66,10 @@ def dosya_raporlarini_yaz(vt=None):
     return kayitlar
 
 
+def ham_kare_yolu(hasar_id):
+    return os.path.join(config.KARELER_DIZINI, f"hasar_{int(hasar_id):06d}.jpg")
+
+
 class RaporlamaYoneticisi:
     def __init__(self, veritabani=None, telemetri=None, kaynak="", kaynak_kimligi="", kanit_dizini=None):
         config.klasorleri_hazirla()
@@ -107,6 +111,9 @@ class RaporlamaYoneticisi:
                             os.remove(os.path.join(self.kanit_dizini, os.path.basename(kayit["kanit_dosyasi"])))
                         except OSError:
                             pass
+                    for yol in (ham_kare_yolu(hasar_id), ham_kare_yolu(hasar_id)[:-4] + ".json"):
+                        if os.path.exists(yol):
+                            os.remove(yol)
                     self._acilanlar.discard(hasar_id)
                     self._kanit_kalite.pop(hasar_id, None)
                     self._eslesme[motor_id] = hasar_id = eski
@@ -117,15 +124,30 @@ class RaporlamaYoneticisi:
     def isle(self, kare, tespitler, video_sn=None):
         """Bir karenin yeni/iyileşen tespitlerini kaydeder. Yeni açılan kayıtları döndürür."""
         self.video_dosyasi = video_sn is not None
-        yeni_kayitlar = []
+        yeni_kayitlar, yeni_tespitler = [], []
         for t in tespitler:
             if t["yeni_mi"]:
                 kayit, yeni = self._yeni(kare, t, video_sn)
                 if yeni:
                     yeni_kayitlar.append(kayit)
+                    yeni_tespitler.append((kayit["id"], t))
             elif t["guncellendi_mi"] and t["hasar_id"] in self._eslesme:
                 self._guncelle(kare, t, self._eslesme[t["hasar_id"]])
+        # Kimlik eşlemesi ancak bütün yeni kayıtlar açıldıktan sonra tamamdır.
+        if config.HAM_KARE_SAKLA:
+            for hasar_id, t in yeni_tespitler:
+                self._ham_kare_kaydet(kare, t, hasar_id)
         return yeni_kayitlar
+
+    def _ham_kare_kaydet(self, kare, t, hasar_id):
+        ok, jpg = cv2.imencode(".jpg", kare, [int(cv2.IMWRITE_JPEG_QUALITY), 95])
+        if not ok:
+            raise IOError("Kare kodlanamadı")
+        yol = ham_kare_yolu(hasar_id)
+        os.makedirs(os.path.dirname(yol), exist_ok=True)
+        config.atomik_yaz(yol, jpg.tobytes())
+        kutular = [[self._eslesme.get(m) if m is not None else None, kutu] for m, kutu in t["kare_kutulari"]]
+        config.atomik_yaz(yol[:-4] + ".json", json.dumps(kutular))
 
     def _yeni(self, kare, t, video_sn):
         konum = self.telemetri.konum_getir(kare_no=t["kare_no"], video_sn=video_sn) if self.telemetri else None

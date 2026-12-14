@@ -11,6 +11,8 @@ PROJE_DIZINI = os.path.dirname(os.path.abspath(__file__))
 VERI_DIZINI = os.path.abspath(os.environ.get("YOL_VERI_DIZINI") or os.path.join(PROJE_DIZINI, "veri"))
 
 KANITLAR_DIZINI = os.path.join(VERI_DIZINI, "kanitlar")
+KARELER_DIZINI = os.path.join(VERI_DIZINI, "kareler")  # çizimsiz kareler (yeniden eğitim için)
+HAM_KARE_SAKLA = os.environ.get("YOL_HAM_KARE", "1") != "0"
 RAPORLAR_DIZINI = os.path.join(VERI_DIZINI, "raporlar")
 CIKTILAR_DIZINI = os.path.join(VERI_DIZINI, "ciktilar")
 

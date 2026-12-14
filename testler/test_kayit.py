@@ -77,6 +77,18 @@ class UctanUca(unittest.TestCase):
         self.assertEqual((ozet["toplam_kayit"], ozet["yeni_kayit"]), (1, 0))
         self.assertEqual(len(os.listdir(config.KANITLAR_DIZINI)), 1, "kopyanın fotoğrafı da silinmeli")
 
+    def test_yanlis_alarm_butceye_ve_haritaya_girmez(self):
+        vt = VeritabaniYoneticisi()
+        a, b = vt.ekle(kayit()), vt.ekle(kayit())
+        vt.durum_guncelle(b, "Hatali Tespit")
+        kayitlar = vt.tum_hasarlari_getir()
+        ozet = vt.istatistik_ozeti(kayitlar)
+        self.assertEqual((ozet["toplam_kayit"], ozet["durum_dagilimi"]["Hatali Tespit"]), (1, 1))
+        self.assertEqual(ozet["maliyet_ozeti"], vt.istatistik_ozeti(kayitlar[:1])["maliyet_ozeti"])
+        self.assertEqual([f["id"] for f in CBSAktarici.geojson_sozlugu_olustur(kayitlar)["features"]], [a])
+        with open(KurumsalRaporUretici().rapor_olustur(), encoding="utf-8") as f:
+            self.assertNotIn(f"#{b}</b>", f.read())
+
     def test_ekibin_dokundugu_kayit_silinmez(self):
         vt = VeritabaniYoneticisi()
         i = vt.ekle(kayit())

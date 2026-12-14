@@ -15,7 +15,8 @@ from contextlib import contextmanager
 
 import config
 
-GECERLI_DURUMLAR = ("Beklemede", "Ekibe Atandi", "Onarildi")
+HATALI = "Hatali Tespit"  # insan baktı, hasar değil: bütçeye, haritaya ve iş emrine girmez
+GECERLI_DURUMLAR = ("Beklemede", "Ekibe Atandi", "Onarildi", HATALI)
 MAKS_NOT_UZUNLUGU = 500
 
 _ALANLAR = (
@@ -24,6 +25,10 @@ _ALANLAR = (
     "enlem", "boylam", "konum_aciklama", "konum_simule", "hiz_kmh", "kutu", "kanit_dosyasi",
     "gecis_sayisi", "yol_izi",
 )
+
+
+def gecerli_hasarlar(kayitlar):
+    return [k for k in kayitlar if k["onarim_durumu"] != HATALI]
 
 
 def _simdi():
@@ -261,8 +266,10 @@ class VeritabaniYoneticisi:
         siddet = {"Kucuk": 0, "Orta": 0, "Buyuk": 0}
         durum = {d: 0 for d in GECERLI_DURUMLAR}
         for k in kayitlar:
-            siddet[k["siddet"]] = siddet.get(k["siddet"], 0) + 1
             durum[k["onarim_durumu"]] = durum.get(k["onarim_durumu"], 0) + 1
+        kayitlar = gecerli_hasarlar(kayitlar)
+        for k in kayitlar:
+            siddet[k["siddet"]] = siddet.get(k["siddet"], 0) + 1
         n = len(kayitlar)
         return {
             "veritabani_yolu": self.db_yolu,

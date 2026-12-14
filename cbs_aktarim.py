@@ -5,6 +5,7 @@ import json
 import time
 
 import config
+from veritabani import gecerli_hasarlar
 
 
 class CBSAktarici:
@@ -17,7 +18,7 @@ class CBSAktarici:
     @classmethod
     def geojson_sozlugu_olustur(cls, kayitlar):
         features = []
-        for k in kayitlar:
+        for k in gecerli_hasarlar(kayitlar):
             gps = k["gps"]
             ozellikler = {
                 "id": k["id"], "tur": k["tur"], "siddet": k["siddet"],
@@ -50,7 +51,7 @@ class CBSAktarici:
     @staticmethod
     def kml_metni_olustur(kayitlar):
         yerler = []
-        for k in kayitlar:
+        for k in gecerli_hasarlar(kayitlar):
             gps = k["gps"]
             if not gps:
                 continue

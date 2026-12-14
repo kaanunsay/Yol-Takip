@@ -252,6 +252,11 @@ class TespitMotoru:
             elif daha_iyi:
                 guncellenen.append(t)
 
+        # Onay anındaki karede görünen her şey (yeniden eğitim etiketi taslağı için).
+        kare_kutulari = [(iz.hasar_id if iz.onayli else None, [int(round(v)) for v in iz.kutu]) for iz in gorunen]
+        for t in yeni:
+            t["kare_kutulari"] = kare_kutulari
+
         yki = MuhendislikAnalizcisi.yuzey_kalite_indeksi_hesapla(
             kare, tespitler, (int(w * 0.22), ust, int(w * 0.78), alt)
         )
