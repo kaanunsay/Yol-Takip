@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yol Hasar Kontrol Merkezi</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<style>
+:root { --bg:#0b1120; --panel:#111827; --kart:#1e293b; --cizgi:#334155; --yazi:#f1f5f9; --soluk:#94a3b8; --vurgu:#38bdf8; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--yazi); font:14px system-ui,'Segoe UI',sans-serif; }
+header { display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:center; padding:14px 20px; background:var(--panel); border-bottom:1px solid var(--cizgi); }
+h1 { margin:0; font-size:18px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+.rozet { font-size:12px; padding:4px 10px; border-radius:99px; border:1px solid var(--cizgi); }
+.rozet.aktif { color:#86efac; border-color:#22c55e; }
+nav { display:flex; gap:8px; flex-wrap:wrap; }
+.btn, button, select, input { background:var(--kart); color:var(--yazi); border:1px solid var(--cizgi); border-radius:6px; padding:6px 10px; font:inherit; font-size:13px; text-decoration:none; }
+button, .btn { cursor:pointer; }
+.btn.ana { background:#0369a1; border-color:#0369a1; }
+main { display:grid; grid-template-columns:1.3fr 1fr; gap:14px; padding:14px 20px; }
+.genis { grid-column:1/-1; }
+#kartlar { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; }
+.kart, section { background:var(--panel); border:1px solid var(--cizgi); border-radius:10px; }
+.kart { padding:12px 14px; } .kart span { color:var(--soluk); font-size:11px; text-transform:uppercase; } .kart b { display:block; font-size:22px; margin-top:4px; }
+section { overflow:hidden; } section > h2 { margin:0; padding:10px 14px; font-size:14px; border-bottom:1px solid var(--cizgi); display:flex; gap:8px; justify-content:space-between; flex-wrap:wrap; }
+#harita, .video { height:400px; background:#1e293b; } .video img { width:100%; height:100%; object-fit:contain; background:#000; }
+.tablo { max-height:520px; overflow:auto; }
+table { width:100%; border-collapse:collapse; } th { position:sticky; top:0; background:#0f172a; color:var(--soluk); text-align:left; } th,td { padding:8px 10px; border-bottom:1px solid #ffffff12; vertical-align:middle; }
+td img { width:120px; border-radius:6px; cursor:zoom-in; display:block; }
+small { color:var(--soluk); }
+.s { font-weight:700; padding:3px 9px; border-radius:99px; border:1px solid; font-size:12px; }
+.s.Buyuk { color:#fca5a5; } .s.Orta { color:#fdba74; } .s.Kucuk { color:#fde047; }
+.uyari { grid-column:1/-1; background:#451a03; border:1px solid #f59e0b; color:#fde68a; border-radius:8px; padding:10px 14px; }
+[hidden] { display:none !important; }
+dialog { background:var(--panel); color:var(--yazi); border:1px solid var(--cizgi); border-radius:12px; max-width:760px; width:92vw; }
+dialog img { width:100%; border-radius:8px; }
+@media (max-width:1000px) { main { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Yol Hasar Kontrol Merkezi <span class="rozet" id="saglik">…</span></h1>
+  <nav>
+    <a class="btn" href="/api/geojson">GeoJSON</a>
+    <a class="btn" href="/api/kml">KML</a>
+    <a class="btn" href="/api/csv">CSV</a>
+    <a class="btn ana" href="/kurumsal_rapor" target="_blank" rel="noopener">Saha raporu</a>
+  </nav>
+</header>
+<main>
+  <div class="uyari" id="sim-uyari" hidden>Bazı konumlar <b>simülasyondur</b>; gerçek saha koordinatı değildir.</div>
+  <div class="genis" id="kartlar"></div>
+  <section>
+    <h2>Harita <small id="harita-not"></small></h2>
+    <div id="harita"></div>
+  </section>
+  <section>
+    <h2>Canlı görüntü</h2>
+    <div class="video"><img src="/video_feed" alt="İşlenen kamera görüntüsü"></div>
+  </section>
+  <section class="genis">
+    <h2>Hasarlar ve iş emirleri
+      <span>
+        <input id="ara" type="search" placeholder="#ID, bölge, not" aria-label="Ara">
+        <select id="f-siddet" aria-label="Şiddet"><option value="">Tüm şiddetler</option><option value="Buyuk">Büyük</option><option value="Orta">Orta</option><option value="Kucuk">Küçük</option></select>
+        <select id="f-durum" aria-label="Durum"><option value="">Tüm durumlar</option><option value="Beklemede">Beklemede</option><option value="Ekibe Atandi">Ekibe atandı</option><option value="Onarildi">Onarıldı</option></select>
+      </span>
+    </h2>
+    <div class="tablo"><table>
+      <thead><tr><th>ID</th><th>Kanıt</th><th>Şiddet</th><th>Boyut (tahmin)</th><th>Onarım (tahmin)</th><th>Konum</th><th>Durum ve ekip notu</th></tr></thead>
+      <tbody id="govde"></tbody>
+    </table></div>
+  </section>
+</main>
+<dialog id="buyuk"><img alt="Kanıt fotoğrafı"><form method="dialog"><button>Kapat</button></form></dialog>
+<script>
+const AD = { Buyuk: 'BÜYÜK', Orta: 'ORTA', Kucuk: 'KÜÇÜK' };
+const RENK = { Buyuk: '#ef4444', Orta: '#f97316', Kucuk: '#eab308' };
+const $ = (id) => document.getElementById(id);
+// Veritabanındaki her metin HTML'e yazılmadan önce kaçırılır.
+const e = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+let kayitlar = [], sonHam = '', harita = null, katman = null, odaklandi = false;
+
+if (window.L) {
+  harita = L.map('harita').setView([39.92, 32.85], 12);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(harita);
+  katman = L.layerGroup().addTo(harita);
+} else {
+  $('harita-not').textContent = 'Harita kütüphanesi yüklenemedi (internet yok)';
+}
+
+const resim = (k) => '/kanitlar/' + encodeURIComponent((k.kanit_dosyasi || '').split('/').pop());
+
+function ciz() {
+  const ara = $('ara').value.trim().toLocaleLowerCase('tr');
+  const liste = kayitlar.filter((k) =>
+    (!$('f-siddet').value || k.siddet === $('f-siddet').value) &&
+    (!$('f-durum').value || k.onarim_durumu === $('f-durum').value) &&
+    (!ara || `#${k.id} ${k.gps?.konum_aciklama ?? ''} ${k.ekip_notu}`.toLocaleLowerCase('tr').includes(ara)));
+
+  $('govde').innerHTML = liste.map((k) => {
+    const m = k.muhendislik, g = k.gps;
+    const konum = g
+      ? `${g.enlem.toFixed(6)}, ${g.boylam.toFixed(6)}<br><small>${e(g.konum_aciklama)}</small>`
+      : `<small>Konum yok<br>${e(k.kaynak)}, kare ${e(k.kare_no)}</small>`;
+    const secenek = (v, ad) => `<option value="${v}" ${k.onarim_durumu === v ? 'selected' : ''}>${ad}</option>`;
+    return `<tr data-id="${k.id}">
+      <td><b>#${k.id}</b></td>
+      <td><img src="${resim(k)}" loading="lazy" alt="Hasar ${k.id}"></td>
+      <td><span class="s ${e(k.siddet)}">${AD[k.siddet] || e(k.siddet)}</span><br><small>${e(m.sla_suresi)}</small></td>
+      <td>${Math.round(m.tahmini_genislik_cm)} × ${Math.round(m.tahmini_uzunluk_cm)} cm<br><small>güven ${e(k.guven)}</small></td>
+      <td>${m.alan_m2} m² · ${m.gereken_asfalt_kg} kg<br><small>~${Math.round(m.tahmini_maliyet_tl).toLocaleString('tr-TR')} TL</small></td>
+      <td>${konum}</td>
+      <td><select class="durum" aria-label="Durum">${secenek('Beklemede', 'Beklemede')}${secenek('Ekibe Atandi', 'Ekibe atandı')}${secenek('Onarildi', 'Onarıldı')}</select>
+        <input class="not" maxlength="500" placeholder="Ekip notu" value="${e(k.ekip_notu)}" aria-label="Ekip notu">
+        <button class="kaydet">Kaydet</button></td></tr>`;
+  }).join('') || '<tr><td colspan="7"><small>Kayıt yok.</small></td></tr>';
+
+  if (!katman) return;
+  katman.clearLayers();
+  const noktalar = [];
+  for (const k of liste) {
+    if (!k.gps) continue;
+    noktalar.push([k.gps.enlem, k.gps.boylam]);
+    L.circleMarker([k.gps.enlem, k.gps.boylam], { radius: 7, weight: 2, color: '#fff', dashArray: k.gps.simule ? '3 3' : null, fillColor: RENK[k.siddet], fillOpacity: 0.9 })
+      .bindPopup(`<b>Hasar #${k.id}</b> (${AD[k.siddet]})<br>${k.gps.simule ? '<b>SİMÜLE KONUM</b><br>' : ''}${e(k.gps.konum_aciklama)}<br><img src="${resim(k)}" width="200" alt="">`)
+      .addTo(katman);
+  }
+  $('harita-not').textContent = `${noktalar.length} konumlu / ${liste.length} kayıt`;
+  if (noktalar.length && !odaklandi) { harita.invalidateSize(); harita.fitBounds(noktalar, { padding: [30, 30], maxZoom: 16, animate: false }); odaklandi = true; }
+}
+
+function kartlar(o) {
+  const s = o.siddet_dagilimi, d = o.durum_dagilimi, m = o.maliyet_ozeti;
+  $('kartlar').innerHTML = [
+    ['Toplam hasar', o.toplam_kayit],
+    ['Büyük / Orta / Küçük', `${s.Buyuk} / ${s.Orta} / ${s.Kucuk}`],
+    ['Tahmini bütçe', Math.round(m.toplam_tahmini_maliyet_tl).toLocaleString('tr-TR') + ' TL'],
+    ['Asfalt', m.toplam_gereken_asfalt_kg + ' kg'],
+    ['Bekleyen / Atanan / Onarılan', `${d.Beklemede} / ${d['Ekibe Atandi']} / ${d.Onarildi}`],
+  ].map(([a, v]) => `<div class="kart"><span>${a}</span><b>${e(v)}</b></div>`).join('');
+}
+
+async function yukle() {
+  try {
+    const [h, s] = await Promise.all([fetch('/api/hasarlar'), fetch('/api/saglik')]);
+    const ham = await h.text(), saglik = await s.json();
+    const metin = { AKTIF: 'Tespit çalışıyor', DURDU: 'Tespit durdu', 'YANIT YOK': 'Tespit yanıt vermiyor', 'DISK UYARISI': 'Disk dolmak üzere' }[saglik.durum] || 'Tespit henüz çalışmadı';
+    $('saglik').textContent = metin + (saglik.durum === 'AKTIF' ? ` · ${saglik.anlik_fps} FPS` : '');
+    $('saglik').classList.toggle('aktif', saglik.durum === 'AKTIF');
+    // Not yazılırken ya da veri değişmemişken tabloyu yeniden çizme.
+    if (ham === sonHam || document.activeElement?.closest('#govde')) return;
+    sonHam = ham;
+    const veri = JSON.parse(ham);
+    kayitlar = veri.kayitlar;
+    $('sim-uyari').hidden = !veri.ozet.simule_konum_var;
+    kartlar(veri.ozet);
+    ciz();
+  } catch (hata) {
+    $('saglik').textContent = 'Sunucuya ulaşılamıyor';
+    $('saglik').classList.remove('aktif');
+  }
+}
+
+$('govde').addEventListener('click', async (olay) => {
+  if (olay.target.tagName === 'IMG') { $('buyuk').querySelector('img').src = olay.target.src; $('buyuk').showModal(); return; }
+  if (!olay.target.classList.contains('kaydet')) return;
+  const satir = olay.target.closest('tr');
+  const yanit = await fetch('/api/durum', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: Number(satir.dataset.id), onarim_durumu: satir.querySelector('.durum').value, ekip_notu: satir.querySelector('.not').value }),
+  });
+  olay.target.textContent = yanit.ok ? 'Kaydedildi ✓' : 'Kaydedilemedi';
+  if (yanit.ok) { document.activeElement.blur(); sonHam = ''; setTimeout(yukle, 700); }
+});
+for (const id of ['ara', 'f-siddet', 'f-durum']) $(id).addEventListener('input', () => { odaklandi = false; ciz(); });
+yukle();
+setInterval(yukle, 3000);
+</script>
+</body>
+</html>

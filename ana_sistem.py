@@ -1,465 +1,289 @@
+"""Uçtan uca boru hattı: kaynak -> tespit -> kayıt -> rapor / panel / video."""
+
+import argparse
 import os
+import signal
 import sys
 import time
-import argparse
+
 import cv2
 
 import config
 from kamera_yoneticisi import KameraYoneticisi
-from tespit_motoru import TespitMotoru
-from raporlama import RaporlamaYoneticisi
-from telemetri_ve_alarm import OperatorAlarmSistemi
-from kurumsal_rapor import KurumsalRaporUretici
 from kesintisiz_servis import CanliYayinTamponu, SistemSaglikIzleyici
-from web_panel import arka_planda_web_panel_baslat
+from kurumsal_rapor import KurumsalRaporUretici
+from raporlama import RaporlamaYoneticisi, dosya_raporlarini_yaz
+from telemetri_ve_alarm import OperatorAlarmSistemi, TelemetriSaglayici
+from tespit_motoru import TespitMotoru
+from veritabani import VeritabaniYoneticisi
+
+MAKS_ARDISIK_HATA = 30
 
 
 class YolHasarTespitSistemi:
-    """
-    ABB Yol Hasar Tespit Sistemi - Ana Entegrasyon Sınıfı.
-    Kamera/Video yöneticisi, YOLOv8 tespit ve tekilleştirme motoru,
-    mühendislik/maliyet analizi, kanıt fotoğrafı / GPS / JSON / CSV / GeoJSON / KML
-    raporlama modülleri ve 7/24 kesintisiz sağlık izleme servisini tek bir
-    uçtan uca (end-to-end) boru hattında birleştirir.
-    """
-
-    def __init__(
-        self,
-        kaynak=None,
-        model_yolu=None,
-        guven_esigi=None,
-        iou_esigi=None,
-        yol_ust_sinir_orani=None,
-        headless=False,
-        kaydet_video=None,
-        max_kare=None,
-        dongu=False,
-        raporlari_sifirla=True,
-        web_panel=False,
-        web_port=None,
-    ):
+    def __init__(self, kaynak=None, model_yolu=None, guven_esigi=None, iou_esigi=None,
+                 yol_ust_sinir_orani=None, headless=False, kaydet_video=None, max_kare=None,
+                 dongu=False, web_panel=False, web_port=None, gps_izi=None, gps_simulasyon=False,
+                 gps_kaymasi=0.0, sifirla=False, ufuk_orani=None, kamera_yuksekligi=None,
+                 panel_bekle=False, motor=None):
         config.klasorleri_hazirla()
-
-        self.kaynak = kaynak
         self.headless = bool(headless)
-        self.max_kare = int(max_kare) if max_kare is not None and int(max_kare) > 0 else None
-        self.dongu = bool(dongu)
-        self.web_panel_aktif = bool(web_panel)
+        self.max_kare = max_kare if max_kare and max_kare > 0 else None
+        self.web_panel = bool(web_panel)
         self.web_port = int(web_port or config.WEB_PANEL_PORT)
-        self._web_sunucu = None
-        self._web_url = None
+        self.panel_bekle = panel_bekle
 
-        # Modülleri başlat
-        self.kamera = KameraYoneticisi(kaynak=kaynak, dongu=self.dongu)
-        self.motor = TespitMotoru(
-            model_yolu=model_yolu,
-            guven_esigi=guven_esigi,
-            iou_esigi=iou_esigi,
-            yol_ust_sinir_orani=yol_ust_sinir_orani,
+        self.kamera = KameraYoneticisi(kaynak=kaynak, dongu=dongu)
+        self.motor = motor or TespitMotoru(
+            model_yolu=model_yolu, guven_esigi=guven_esigi, iou_esigi=iou_esigi,
+            yol_ust_sinir_orani=yol_ust_sinir_orani, ufuk_orani=ufuk_orani,
+            kamera_yuksekligi=kamera_yuksekligi,
         )
-        self.raporlayici = RaporlamaYoneticisi(mevcut_dosyalari_sifirla=raporlari_sifirla)
-        self.alarm_sistemi = OperatorAlarmSistemi(sesli_alarm=not self.headless)
-        self.kurumsal_rapor = KurumsalRaporUretici()
-        self.saglik_izleyici = SistemSaglikIzleyici()
-
-        # Video kayıt ayarları
-        self.video_cikti_yolu = self._video_cikti_yolu_cozumle(kaydet_video)
-        self.video_yazici = None
-
-    def _video_cikti_yolu_cozumle(self, kaydet_video):
-        """--kaydet-video parametresini dosya yoluna dönüştürür."""
-        if not kaydet_video:
-            return None
-        if isinstance(kaydet_video, str) and kaydet_video.strip().lower() not in ("true", "1", "evet"):
-            aday_yol = kaydet_video.strip()
-            if not os.path.isabs(aday_yol):
-                aday_yol = os.path.join(config.CIKTILAR_DIZINI, aday_yol)
-            os.makedirs(os.path.dirname(os.path.abspath(aday_yol)), exist_ok=True)
-            return aday_yol
-
-        varsayilan_ad = "islenmis_yol_tespit.mp4"
-        return os.path.join(config.CIKTILAR_DIZINI, varsayilan_ad)
-
-    def _video_yazici_baslat(self, genislik, yukseklik, fps):
-        """Gerekirse MP4 video kaydediciyi (cv2.VideoWriter) başlatır."""
-        if not self.video_cikti_yolu or self.video_yazici is not None:
-            return
-
-        fourcc = cv2.VideoWriter_fourcc(*"mp4v")
-        kayit_fps = fps if (fps and fps > 0) else 30.0
-        self.video_yazici = cv2.VideoWriter(
-            self.video_cikti_yolu,
-            fourcc,
-            kayit_fps,
-            (genislik, yukseklik),
+        self.veritabani = VeritabaniYoneticisi()
+        if sifirla:
+            print(f"[BİLGİ] Veritabanı yedeklendi ve sıfırlandı. Yedek: {self.veritabani.yedekle_ve_sifirla()}")
+        self.telemetri = TelemetriSaglayici(gps_izi=gps_izi, simulasyon=gps_simulasyon, iz_kaymasi_sn=gps_kaymasi)
+        self.raporlayici = RaporlamaYoneticisi(
+            self.veritabani, self.telemetri, kaynak=self.kamera.gorunen_ad, kaynak_kimligi=self.kamera.kimlik,
         )
+        self.alarm = OperatorAlarmSistemi(sesli_alarm=not self.headless)
+        self.saglik = SistemSaglikIzleyici()
+        self.yayin = CanliYayinTamponu()
+        self.video_yolu = self._video_yolu(kaydet_video)
+        self._video = None
 
     @staticmethod
-    def bilgi_paneli_ciz(kare, kamera, motor, raporlayici, yki_puan=88, yki_seviye="Iyi"):
-        """
-        Görüntü karesi üzerine yarı saydam üst bilgi paneli (HUD) çizer:
-        - FPS, Kare No / Toplam Kare, Yol Kalite İndeksi (YKİ/PCI)
-        - Aktif Takip, Toplam Tekil Hasar, Şiddet Dağılımı ve Tahmini Bütçe (TL)
-        """
+    def _video_yolu(deger):
+        if not deger:
+            return None
+        ad = "islenmis_yol_tespit.mp4" if deger is True else str(deger)
+        return ad if os.path.isabs(ad) else os.path.join(config.CIKTILAR_DIZINI, ad)
+
+    def _panel_ciz(self, kare, oturum_sayisi, yki, seviye):
+        h, w = kare.shape[:2]
         cizim = kare.copy()
-        h, w = cizim.shape[:2]
-
-        # Üst bilgi şeridi için yarı saydam siyah kutu
-        panel_yukseklik = 58
-        ust_katman = cizim.copy()
-        cv2.rectangle(ust_katman, (0, 0), (w, panel_yukseklik), (18, 18, 18), -1)
-        cv2.addWeighted(ust_katman, 0.75, cizim, 0.25, 0, cizim)
-
-        # 1. Satır: Başlık, Kare Bilgisi, YKİ ve Anlık FPS
-        toplam_str = f"/{kamera.toplam_kare}" if kamera.toplam_kare > 0 else " (Canli)"
-        satir1_sol = (
-            f"ABB Akilli Yol | Kare:{kamera.kare_no}{toplam_str} | YKI:{yki_puan}/100 ({yki_seviye})"
-        )
-        satir1_sag = f"FPS: {kamera.anlik_fps:.1f}"
-
-        cv2.putText(
-            cizim,
-            satir1_sol,
-            (10, 22),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.50,
-            (0, 255, 180),
-            2,
-            cv2.LINE_AA,
-        )
-        cv2.putText(
-            cizim,
-            satir1_sag,
-            (max(10, w - 115), 22),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.52,
-            (0, 230, 255),
-            2,
-            cv2.LINE_AA,
-        )
-
-        # 2. Satır: Tekil Hasar, Aktif Takip, Şiddet Özeti ve Bütçe
-        ozet = raporlayici.rapor_ozeti()
-        dagilim = ozet["siddet_dagilimi"]
-        maliyet_tl = int(round(ozet.get("maliyet_ozeti", {}).get("toplam_tahmini_maliyet_tl", 0)))
-        onayli_aktif = sum(1 for tk in motor.aktif_takipler.values() if tk.get("onaylandi"))
-        satir2 = (
-            f"Hasar: {ozet['toplam_kayit']} | "
-            f"Aktif: {onayli_aktif} | "
-            f"Siddet [K:{dagilim.get('Kucuk', 0)} O:{dagilim.get('Orta', 0)} B:{dagilim.get('Buyuk', 0)}] | "
-            f"Butce: ~{maliyet_tl} TL"
-        )
-        cv2.putText(
-            cizim,
-            satir2,
-            (10, 46),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.46,
-            (240, 240, 240),
-            1,
-            cv2.LINE_AA,
-        )
-
+        cv2.rectangle(cizim, (0, 0), (w, 46), (18, 18, 18), -1)
+        cv2.addWeighted(cizim, 0.75, kare, 0.25, 0, cizim)
+        toplam = f"/{self.kamera.toplam_kare}" if self.kamera.toplam_kare else " (canli)"
+        for metin, y, renk in (
+            (f"Kare {self.kamera.video_kare_no}{toplam}  FPS {self.kamera.anlik_fps:.0f}  YKI {yki} ({seviye})", 18, (0, 255, 180)),
+            (f"Bu calismada {oturum_sayisi} hasar  |  aktif {sum(1 for i in self.motor.takipci.izler if i.onayli)}", 38, (235, 235, 235)),
+        ):
+            cv2.putText(cizim, metin, (10, y), cv2.FONT_HERSHEY_SIMPLEX, 0.45, renk, 1, cv2.LINE_AA)
         return cizim
 
     def calistir(self):
-        """
-        Ana tespit döngüsünü çalıştırır ve çalışma sonunda özet istatistikleri döndürür.
-        """
-        baslangic_zamani = time.perf_counter()
-        pencere_adi = "ABB Akilli Yol - Gercek Zamanli Hasar Tespit Sistemi"
+        sunucu = None
+        if self.web_panel:
+            from web_panel import arka_planda_web_panel_baslat
 
-        print("=" * 76)
-        print("ABB YOL - KAMERADAN YOL HASAR TESPİT SİSTEMİ BAŞLATILIYOR")
-        print("=" * 76)
+            sunucu, url = arka_planda_web_panel_baslat(port=self.web_port)
+            print(f"[WEB PANELİ]  : {url}")
 
-        if self.web_panel_aktif and self._web_sunucu is None:
-            try:
-                self._web_sunucu, self._web_url = arka_planda_web_panel_baslat(
-                    port=self.web_port, tarayici_ac=False
-                )
-            except OSError as exc:
-                print(f"[UYARI] Arka plan web paneli başlatılamadı ({exc}).")
-
-        self.saglik_izleyici.log_yaz(f"Sistem başlatıldı. Kaynak: {self.kamera.kaynak}")
-        son_yki_puan = 88
-        son_yki_seviye = "Cok Iyi"
-
-        with self.kamera as ky:
-            kaynak_bilgi = ky.bilgi_ozeti()
-            print(f"[KAYNAK]      : {kaynak_bilgi['kaynak']} ({'Canlı Kamera' if ky.canli_mi else 'Video Dosyası'})")
-            print(f"[ÇÖZÜNÜRLÜK]  : {kaynak_bilgi['cozunurluk']} @ {kaynak_bilgi['kaynak_fps']} FPS")
-            print(f"[MODEL]       : {self.motor.model_yolu}")
-            print(f"[PARAMETRELER]: conf={self.motor.guven_esigi}, iou={self.motor.iou_esigi}, roi_ust={self.motor.yol_ust_sinir_orani}")
-            print(f"[MOD]         : {'Headless (Arayüzsüz)' if self.headless else 'Canlı Ekran (GUI)'}{' | Döngü (7/24)' if self.dongu else ''}")
-            if self._web_url:
-                print(f"[WEB MERKEZİ] : {self._web_url} (Canlı Yayın & Harita Aktif)")
-            if self.video_cikti_yolu:
-                print(f"[VİDEO KAYIT] : {self.video_cikti_yolu}")
-            print(f"[RAPORLAR]    : JSON    -> {self.raporlayici.json_yolu}")
-            print(f"                CSV     -> {self.raporlayici.csv_yolu}")
-            print(f"                GeoJSON -> {self.raporlayici.cbs_aktarici.geojson_yolu}")
-            print("-" * 76)
-
-            if self.video_cikti_yolu:
-                self._video_yazici_baslat(ky.genislik, ky.yukseklik, ky.kaynak_fps)
-
-            try:
-                while True:
-                    if self.max_kare is not None and ky.kare_no >= self.max_kare:
+        baslangic = time.perf_counter()
+        yki_toplam, yki_min, ardisik_hata, tur_no = 0, 100, 0, 0
+        seviye = "Cok Iyi"
+        basarili = True
+        try:
+            with self.kamera as ky:
+                print(f"[KAYNAK]      : {ky.gorunen_ad} ({ky.genislik}x{ky.yukseklik} @ {ky.kaynak_fps:.1f} FPS)")
+                print(f"[MODEL]       : {os.path.basename(self.motor.model_yolu)} | cihaz {self.motor.cihaz} | "
+                      f"güven {self.motor.guven_esigi} | giriş {self.motor.imgsz}")
+                if self.telemetri.simulasyon:
+                    print("[UYARI]       : GPS SİMÜLASYONU açık. Koordinatlar gerçek değil.")
+                elif self.telemetri.iz is None and not ky.canli_mi:
+                    print("[BİLGİ]       : GPS izi verilmedi; kayıtlar konumsuz olacak (--gps iz.gpx).")
+                print(f"[VERİ]        : {config.VERI_DIZINI}")
+                print("-" * 76)
+                self.saglik.log_yaz(f"Başladı. Kaynak: {ky.gorunen_ad}")
+                islenen = 0
+                while self.max_kare is None or ky.kare_no < self.max_kare:
+                    kare_baslangic = time.perf_counter()
+                    ok, kare = ky.kare_oku()
+                    if not ok:
                         break
+                    if ky.tur_no != tur_no:  # video başa sardı
+                        tur_no = ky.tur_no
+                        self.motor.takipci.sifirla()
+                        self.motor.hareket.sifirla()
+                        self.raporlayici.yeni_tur()
+                        self.alarm.yeni_tur()
 
-                    ret, kare = ky.kare_oku()
-                    if not ret or kare is None:
-                        break
-
-                    # Görüntü işleme gerekiyorsa (GUI, video kaydı veya canlı web paneli açıksa) çizim yap
-                    gorsel_gerekli = (
-                        (not self.headless)
-                        or (self.video_yazici is not None)
-                        or self.web_panel_aktif
-                    )
                     try:
-                        sonuc = self.motor.kare_isle(kare, kare_no=ky.kare_no, cizim_yap=gorsel_gerekli)
-                    except Exception as exc:
-                        self.saglik_izleyici.kurtarma_sayisi += 1
-                        self.saglik_izleyici.log_yaz(f"Kare #{ky.kare_no} işleme hatası kurtarıldı: {exc}", "UYARI")
+                        sonuc = self.motor.kare_isle(kare, kare_no=ky.video_kare_no)
+                        for k in self.raporlayici.isle(kare, sonuc["tespitler"], video_sn=ky.video_sn):
+                            muh = k["muhendislik"]
+                            konum = f"({k['gps']['enlem']}, {k['gps']['boylam']})" if k["gps"] else "konum yok"
+                            print(f"  [HASAR #{k['id']}] kare {k['kare_no']:5d} | {k['siddet']:5s} | güven {k['guven']} | "
+                                  f"{muh['tahmini_genislik_cm']:.0f}x{muh['tahmini_uzunluk_cm']:.0f} cm | {konum}")
+                        ardisik_hata = 0
+                    except Exception as exc:  # tek bozuk kare 7/24 çalışmayı düşürmesin
+                        ardisik_hata += 1
+                        self.saglik.kurtarma_sayisi += 1
+                        self.saglik.log_yaz(f"Kare {ky.kare_no}: {type(exc).__name__}: {exc}", "UYARI")
+                        if ardisik_hata >= MAKS_ARDISIK_HATA:
+                            raise RuntimeError(f"Art arda {ardisik_hata} karede hata: {exc}") from exc
                         continue
 
-                    son_yki_puan = sonuc.get("yki_puan", 88)
-                    son_yki_seviye = sonuc.get("yki_seviye", "Iyi")
-
-                    # Yeni tespit edilen tekil hasarları raporla ve kanıt fotoğrafı kaydet
-                    if sonuc["yeni_hasarlar"]:
-                        kaydedilenler = self.raporlayici.yeni_hasarlari_isle(kare, sonuc["yeni_hasarlar"])
-                        for k in kaydedilenler:
-                            muh = k.get("muhendislik", {})
-                            print(
-                                f"  [HASAR #{k['id']:02d}] Kare: {k['kare_no']:4d} | "
-                                f"Şiddet: {k['siddet']:5s} | Güven: {k['guven']} | "
-                                f"Alan: {muh.get('alan_m2', 0)}m² (~{int(muh.get('tahmini_maliyet_tl', 0))} TL) | "
-                                f"GPS: ({k['gps']['enlem']}, {k['gps']['boylam']}) | "
-                                f"Kanıt: {k['kanit_dosyasi']}"
-                            )
-
-                    # Kameraya yaklaşan mevcut hasarların kanıt fotoğrafını ve şiddetini güncelle
-                    if sonuc.get("guncellenen_hasarlar"):
-                        self.raporlayici.guncellenen_hasarlari_isle(kare, sonuc["guncellenen_hasarlar"])
-
-                    # Kritik ('Buyuk') hasarlar için operatör alarm kontrolü
-                    tum_olaylar = (sonuc.get("yeni_hasarlar") or []) + (sonuc.get("guncellenen_hasarlar") or [])
-                    if tum_olaylar:
-                        self.alarm_sistemi.kontrol_et_ve_tetikle(tum_olaylar, ky.kare_no)
-
-                    anlik_telemetri = self.raporlayici.telemetri_uret(kare_no=ky.kare_no)
-                    self.saglik_izleyici.durum_guncelle(
-                        islenen_kare=self.motor.islenen_kare_sayisi,
-                        anlik_fps=ky.anlik_fps,
-                        toplam_hasar=len(self.raporlayici.kayitlar),
-                        aktif_takip=sonuc.get("aktif_takip_sayisi", 0),
-                        yki_puan=son_yki_puan,
-                        yki_seviye=son_yki_seviye,
-                        aktif_bulvar=anlik_telemetri.get("konum_aciklama"),
-                        hiz_kmh=anlik_telemetri.get("hiz_kmh"),
+                    islenen += 1
+                    yki, seviye = sonuc["yki_puan"], sonuc["yki_seviye"]
+                    yki_toplam += yki
+                    yki_min = min(yki_min, yki)
+                    self.alarm.kontrol_et_ve_tetikle(sonuc["tespitler"], ky.kare_no)
+                    oturum = self.raporlayici.yeni_sayisi + self.raporlayici.tekrar_sayisi
+                    self.saglik.durum_guncelle(
+                        islenen_kare=islenen, anlik_fps=round(ky.anlik_fps, 1), toplam_hasar=oturum,
+                        yki_puan=yki, yki_seviye=seviye, kaynak=ky.gorunen_ad,
                     )
 
-                    if gorsel_gerekli:
-                        panel_kare = self.bilgi_paneli_ciz(
-                            sonuc["cizimli_kare"],
-                            ky,
-                            self.motor,
-                            self.raporlayici,
-                            yki_puan=son_yki_puan,
-                            yki_seviye=son_yki_seviye,
-                        )
-                        panel_kare = self.alarm_sistemi.alarm_seridi_ciz(panel_kare, ky.kare_no)
-                        CanliYayinTamponu.kare_guncelle(panel_kare, {"kare_no": ky.kare_no})
+                    cizim = self._panel_ciz(sonuc["cizimli_kare"], oturum, yki, seviye)
+                    cizim = self.alarm.alarm_seridi_ciz(cizim, ky.kare_no)
+                    self.yayin.kare_guncelle(cizim)  # ayrı açılan panel de canlı görsün
+                    if self.video_yolu:
+                        self._video_yaz(cizim, ky.kaynak_fps)
+                    if not self.headless and not self._goster(cizim, ky, kare_baslangic):
+                        break
+        except KeyboardInterrupt:
+            print("\n[BİLGİ] Durduruldu; raporlar yazılıyor.")
+        except Exception as exc:
+            basarili = False
+            print(f"[HATA] {exc}", file=sys.stderr)
+            self.saglik.log_yaz(str(exc), "HATA")
+        finally:
+            if self._video is not None:
+                self._video.release()
+                self._video = None
+            if not self.headless:
+                try:
+                    cv2.destroyAllWindows()
+                except cv2.error:
+                    pass
 
-                        if self.video_yazici is not None:
-                            self.video_yazici.write(panel_kare)
+        ozet = self._bitir(baslangic, yki_toplam, yki_min, basarili)
+        if sunucu is not None:
+            if self.panel_bekle and basarili:
+                print("[BİLGİ] Panel açık. Kapatmak için Ctrl+C.")
+                try:
+                    while True:
+                        time.sleep(1)
+                except KeyboardInterrupt:
+                    pass
+            sunucu.shutdown()
+            sunucu.server_close()
+        return ozet
 
-                        if not self.headless:
-                            try:
-                                cv2.imshow(pencere_adi, panel_kare)
-                                if cv2.waitKey(ky.bekleme_suresi_ms) & 0xFF == ord("q"):
-                                    print("\n[BİLGİ] Kullanıcı 'q' tuşu ile işlemi sonlandırdı.")
-                                    break
-                            except cv2.error:
-                                print("[UYARI] Grafik arayüz (GUI) kullanılamıyor, headless moda geçildi.")
-                                self.headless = True
+    def _video_yaz(self, kare, fps):
+        if self._video is None:
+            os.makedirs(os.path.dirname(self.video_yolu), exist_ok=True)
+            h, w = kare.shape[:2]
+            self._video = cv2.VideoWriter(self.video_yolu, cv2.VideoWriter_fourcc(*"mp4v"), fps, (w, h))
+            if not self._video.isOpened():
+                print(f"[UYARI] Video kaydı açılamadı: {self.video_yolu}")
+        self._video.write(kare)
 
-            except KeyboardInterrupt:
-                print("\n[BİLGİ] İşlem kullanıcı tarafından (Ctrl+C) durduruldu.")
-            finally:
-                if self.video_yazici is not None:
-                    self.video_yazici.release()
-                    self.video_yazici = None
-                if not self.headless:
-                    try:
-                        cv2.destroyAllWindows()
-                    except cv2.error:
-                        pass
-                if self._web_sunucu is not None:
-                    try:
-                        self._web_sunucu.shutdown()
-                        self._web_sunucu.server_close()
-                    except Exception:
-                        pass
-                    self._web_sunucu = None
+    def _goster(self, kare, ky, kare_baslangic):
+        try:
+            cv2.imshow("Yol Hasar Tespit (q: cikis)", kare)
+            bekle = 1
+            if not ky.canli_mi:  # işleme süresini düş ki video gerçek hızında aksın
+                bekle = max(1, int(1000 / ky.kaynak_fps - (time.perf_counter() - kare_baslangic) * 1000))
+            return cv2.waitKey(bekle) & 0xFF != ord("q")
+        except cv2.error:
+            print("[UYARI] Pencere açılamıyor, arayüzsüz devam ediliyor.")
+            self.headless = True
+            return True
 
-        toplam_sure = max(0.001, time.perf_counter() - baslangic_zamani)
-        motor_ozet = self.motor.istatistik_ozeti()
-        rapor_ozet = self.raporlayici.rapor_ozeti()
-        cbs_sonuc = self.raporlayici.cbs_aktarici.tumunu_disa_aktar(self.raporlayici.kayitlar)
-        kurumsal_html_yolu = self.kurumsal_rapor.rapor_olustur(once_senkronize_et=False)
-        ortalama_fps = round(motor_ozet["islenen_kare_sayisi"] / toplam_sure, 2)
-
-        self.saglik_izleyici.durum_guncelle(
-            islenen_kare=motor_ozet["islenen_kare_sayisi"],
-            anlik_fps=ortalama_fps,
-            toplam_hasar=rapor_ozet["toplam_kayit"],
-            aktif_takip=0,
-            yki_puan=son_yki_puan,
-            yki_seviye=son_yki_seviye,
-            zorla_kaydet=True,
+    def _bitir(self, baslangic, yki_toplam, yki_min, basarili):
+        sure = max(0.001, time.perf_counter() - baslangic)
+        motor = self.motor.istatistik_ozeti()
+        kare = motor["islenen_kare_sayisi"]
+        dosya_raporlarini_yaz(self.veritabani)
+        rapor = KurumsalRaporUretici().rapor_olustur()
+        db = self.veritabani.istatistik_ozeti()
+        yki = int(round(yki_toplam / kare)) if kare else None
+        self.saglik.durum_guncelle(
+            zorla=True, calisiyor=False, islenen_kare=kare, anlik_fps=round(kare / sure, 1),
+            toplam_hasar=self.raporlayici.yeni_sayisi + self.raporlayici.tekrar_sayisi, yki_puan=yki,
         )
-        self.saglik_izleyici.log_yaz(
-            f"Çalışma tamamlandı: {motor_ozet['islenen_kare_sayisi']} kare, {rapor_ozet['toplam_kayit']} tekil hasar."
-        )
-
-        maliyet_ozeti = rapor_ozet.get("maliyet_ozeti", {})
-        genel_ozet = {
-            "kaynak": str(self.kamera.kaynak),
-            "model_yolu": motor_ozet["model_yolu"],
-            "islenen_kare_sayisi": motor_ozet["islenen_kare_sayisi"],
-            "gecen_sure_sn": round(toplam_sure, 2),
-            "ortalama_fps": ortalama_fps,
-            "toplam_ham_tespit": motor_ozet["toplam_ham_tespit"],
-            "elenen_roi_sayisi": motor_ozet["elenen_roi_sayisi"],
-            "elenen_boyut_sayisi": motor_ozet["elenen_boyut_sayisi"],
-            "toplam_tekil_hasar": rapor_ozet["toplam_kayit"],
-            "ortalama_guven": rapor_ozet["ortalama_guven"],
-            "siddet_dagilimi": rapor_ozet["siddet_dagilimi"],
-            "maliyet_ozeti": maliyet_ozeti,
-            "yki_puan": son_yki_puan,
-            "yki_seviye": son_yki_seviye,
-            "json_rapor_yolu": rapor_ozet["json_rapor_yolu"],
-            "csv_rapor_yolu": rapor_ozet["csv_rapor_yolu"],
-            "geojson_rapor_yolu": cbs_sonuc["geojson_yolu"],
-            "kml_rapor_yolu": cbs_sonuc["kml_yolu"],
-            "kanitlar_dizini": rapor_ozet["kanitlar_dizini"],
-            "video_cikti_yolu": self.video_cikti_yolu,
+        self.saglik.log_yaz(f"Bitti: {kare} kare, {self.raporlayici.yeni_sayisi} yeni kayıt.")
+        ozet = {
+            "basarili": basarili,
+            "islenen_kare_sayisi": kare,
+            "gecen_sure_sn": round(sure, 1),
+            "ortalama_fps": round(kare / sure, 1),
+            "yeni_kayit": self.raporlayici.yeni_sayisi,
+            "tekrar_gorulen": self.raporlayici.tekrar_sayisi,
+            "toplam_kayit": db["toplam_kayit"],
+            "siddet_dagilimi": db["siddet_dagilimi"],
+            "maliyet_ozeti": db["maliyet_ozeti"],
+            "yki_ortalama": yki,
+            "yki_en_dusuk": yki_min if kare else None,
+            "video_cikti_yolu": self.video_yolu,
+            "rapor_yolu": rapor,
         }
-
+        m = db["maliyet_ozeti"]
         print("-" * 76)
-        print(f"[TAMAMLANDI] İşlenen Kare       : {genel_ozet['islenen_kare_sayisi']} kare ({genel_ozet['gecen_sure_sn']} sn)")
-        print(f"[PERFORMANS] Ortalama Hız       : {genel_ozet['ortalama_fps']} FPS | YKİ: {son_yki_puan}/100 ({son_yki_seviye})")
-        print(f"[FİLTRE]     Ham Tespit: {genel_ozet['toplam_ham_tespit']} | ROI Elenen: {genel_ozet['elenen_roi_sayisi']} | Boyut Elenen: {genel_ozet['elenen_boyut_sayisi']}")
-        print(f"[SONUÇ]      Toplam Tekil Hasar : {genel_ozet['toplam_tekil_hasar']} (Ort. Güven: {genel_ozet['ortalama_guven']})")
-        print(f"[ŞİDDET]     Dağılım            : {genel_ozet['siddet_dagilimi']}")
-        print(f"[MÜHENDİSLİK] Alan: {maliyet_ozeti.get('toplam_onaranacak_alan_m2', 0)} m² | Asfalt: {maliyet_ozeti.get('toplam_gereken_asfalt_kg', 0)} kg | Bütçe: {maliyet_ozeti.get('toplam_tahmini_maliyet_tl', 0):,.2f} TL")
-        print(f"[ÇIKTILAR]   JSON Raporu        : {genel_ozet['json_rapor_yolu']}")
-        print(f"             CSV Raporu         : {genel_ozet['csv_rapor_yolu']}")
-        print(f"             CBS GeoJSON        : {genel_ozet['geojson_rapor_yolu']}")
-        print(f"             Google Earth KML   : {genel_ozet['kml_rapor_yolu']}")
-        print(f"             SQLite Veritabanı  : {self.raporlayici.veritabani.db_yolu}")
-        print(f"             Kurumsal HTML/PDF  : {kurumsal_html_yolu}")
-        print(f"             Kanıt Klasörü      : {genel_ozet['kanitlar_dizini']}")
-        if self.video_cikti_yolu:
-            print(f"             İşlenmiş Video     : {self.video_cikti_yolu}")
-        print("=" * 76)
-
-        return genel_ozet
+        print(f"[TAMAMLANDI] {kare} kare, {ozet['gecen_sure_sn']} sn ({ozet['ortalama_fps']} FPS)")
+        print(f"[BU ÇALIŞMA] {ozet['yeni_kayit']} yeni hasar, {ozet['tekrar_gorulen']} daha önce kayıtlı")
+        print(f"[VERİTABANI] {db['toplam_kayit']} kayıt {db['siddet_dagilimi']}")
+        print(f"[TAHMİN]     {m['toplam_onaranacak_alan_m2']} m² | {m['toplam_gereken_asfalt_kg']} kg | {config.sayi(m['toplam_tahmini_maliyet_tl'])} TL")
+        if yki is not None:
+            print(f"[YOL PUANI]  ortalama {yki}/100, en düşük {yki_min}")
+        print(f"[RAPOR]      {rapor}")
+        if self.video_yolu:
+            print(f"[VİDEO]      {self.video_yolu}")
+        return ozet
 
 
 def argumanlari_cozumle(argv=None):
-    """Komut satırı argümanlarını (CLI) ayrıştırır."""
-    parser = argparse.ArgumentParser(
-        description="ABB Yol - Kameradan ve Videodan Gerçek Zamanlı Yol Hasar Tespit Sistemi"
-    )
-    parser.add_argument(
-        "--kaynak",
-        default=None,
-        help="Kamera ID (0, 1), RTSP/HTTP URL veya video dosya yolu (varsayılan: videoplayback.mp4)",
-    )
-    parser.add_argument(
-        "--model",
-        default=None,
-        help="Kullanılacak YOLOv8 model dosyası (.pt) yolu (varsayılan: sikikai.pt)",
-    )
-    parser.add_argument(
-        "--conf",
-        type=float,
-        default=config.GUVEN_ESIGI,
-        help=f"Minimum güven eşiği (varsayılan: {config.GUVEN_ESIGI})",
-    )
-    parser.add_argument(
-        "--iou",
-        type=float,
-        default=config.IOU_ESIGI,
-        help=f"NMS IoU eşiği (varsayılan: {config.IOU_ESIGI})",
-    )
-    parser.add_argument(
-        "--roi",
-        type=float,
-        default=config.YOL_UST_SINIR_ORANI,
-        help=f"Yol üst sınır ROI oranı (varsayılan: {config.YOL_UST_SINIR_ORANI})",
-    )
-    parser.add_argument(
-        "--headless",
-        action="store_true",
-        help="Pencere açmadan (arayüzsüz / arka plan modunda) çalıştır",
-    )
-    parser.add_argument(
-        "--kaydet-video",
-        nargs="?",
-        const="islenmis_yol_tespit.mp4",
-        default=None,
-        help="İşlenmiş görüntüyü ciktilar/ klasörüne MP4 olarak kaydet (isteğe bağlı dosya adı verilebilir)",
-    )
-    parser.add_argument(
-        "--max-kare",
-        "--maks-kare",
-        dest="max_kare",
-        type=int,
-        default=None,
-        help="İşlenecek maksimum kare sayısı (belirtilmezse tüm kaynak taranır)",
-    )
-    parser.add_argument(
-        "--dongu",
-        action="store_true",
-        help="Video dosyası bittiğinde başa sararak 7/24 kesintisiz çalıştır",
-    )
-    parser.add_argument(
-        "--web-panel",
-        action="store_true",
-        help="Tespit motoru çalışırken arka planda Canlı Web Kontrol Merkezini (http://127.0.0.1:8080) başlat",
-    )
-    parser.add_argument(
-        "--port",
-        type=int,
-        default=config.WEB_PANEL_PORT,
-        help=f"Web panel portu (varsayılan: {config.WEB_PANEL_PORT})",
-    )
-    return parser.parse_args(argv)
+    p = argparse.ArgumentParser(description="Kameradan veya videodan yol hasarı tespiti")
+    p.add_argument("--kaynak", help="Kamera ID (0), RTSP/HTTP adresi veya video dosyası (varsayılan: örnek video)")
+    p.add_argument("--model", help="YOLOv8 .pt dosyası")
+    p.add_argument("--conf", type=float, help=f"Güven eşiği (varsayılan {config.GUVEN_ESIGI})")
+    p.add_argument("--iou", type=float, help=f"NMS IoU eşiği (varsayılan {config.IOU_ESIGI})")
+    p.add_argument("--roi", type=float, help=f"Yol bölgesi üst sınırı 0-1 (varsayılan {config.YOL_UST_SINIR_ORANI})")
+    p.add_argument("--ufuk", type=float, help=f"Ufuk yüksekliği 0-1 (varsayılan {config.UFUK_ORANI})")
+    p.add_argument("--kamera-yuksekligi", type=float, help=f"Metre (varsayılan {config.KAMERA_YUKSEKLIGI_M})")
+    p.add_argument("--gps", help="GPS izi (.gpx ya da saniye,enlem,boylam CSV)")
+    p.add_argument("--gps-kaymasi", type=float, default=0.0, help="Video başlangıcı GPS izinin kaçıncı saniyesi")
+    p.add_argument("--gps-simulasyon", action="store_true", help="Demo için sahte Ankara koordinatı (işaretli)")
+    p.add_argument("--headless", action="store_true", help="Pencere açmadan çalış")
+    p.add_argument("--kaydet-video", nargs="?", const=True, help="İşlenmiş videoyu veri/ciktilar/ içine kaydet")
+    p.add_argument("--max-kare", "--maks-kare", dest="max_kare", type=int)
+    p.add_argument("--dongu", action="store_true", help="Video bitince başa sar")
+    p.add_argument("--web-panel", action="store_true", help="Web kontrol panelini de başlat")
+    p.add_argument("--panel-bekle", action="store_true", help="Video bitince panel açık kalsın")
+    p.add_argument("--port", type=int, default=config.WEB_PANEL_PORT)
+    p.add_argument("--sifirla", action="store_true", help="Veritabanını yedekleyip boşalt")
+    return p.parse_args(argv)
+
+
+def _sonlandir(*_):
+    raise KeyboardInterrupt
 
 
 def main(argv=None):
-    args = argumanlari_cozumle(argv)
-    sistem = YolHasarTespitSistemi(
-        kaynak=args.kaynak,
-        model_yolu=args.model,
-        guven_esigi=args.conf,
-        iou_esigi=args.iou,
-        yol_ust_sinir_orani=args.roi,
-        headless=args.headless,
-        kaydet_video=args.kaydet_video,
-        max_kare=args.max_kare,
-        dongu=args.dongu,
-        web_panel=args.web_panel,
-        web_port=args.port,
-    )
-    return sistem.calistir()
+    a = argumanlari_cozumle(argv)
+    for akis in (sys.stdout, sys.stderr):
+        if hasattr(akis, "reconfigure"):
+            akis.reconfigure(errors="replace")  # eski Windows konsolu bilmediği karakterde çökmesin
+    try:
+        signal.signal(signal.SIGTERM, _sonlandir)
+        sistem = YolHasarTespitSistemi(
+            kaynak=a.kaynak, model_yolu=a.model, guven_esigi=a.conf, iou_esigi=a.iou,
+            yol_ust_sinir_orani=a.roi, headless=a.headless, kaydet_video=a.kaydet_video,
+            max_kare=a.max_kare, dongu=a.dongu, web_panel=a.web_panel, web_port=a.port,
+            gps_izi=a.gps, gps_simulasyon=a.gps_simulasyon, gps_kaymasi=a.gps_kaymasi,
+            sifirla=a.sifirla, ufuk_orani=a.ufuk, kamera_yuksekligi=a.kamera_yuksekligi,
+            panel_bekle=a.panel_bekle,
+        )
+        ozet = sistem.calistir()
+    except (FileNotFoundError, ValueError, RuntimeError, OSError) as exc:
+        print(f"[HATA] {exc}", file=sys.stderr)
+        sys.exit(2)
+    if not ozet["basarili"]:
+        sys.exit(1)
+    return ozet
 
 
 if __name__ == "__main__":

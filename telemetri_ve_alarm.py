@@ -1,30 +1,52 @@
-"""
-ABB Yol - Gelişmiş GPS/Telemetri Sağlayıcı ve Operatör Alarm Sistemi (`telemetri_ve_alarm.py`)
+"""Konum kaynağı (gerçek GPS ya da açıkça istenen simülasyon) ve operatör alarmı.
 
-Özellikler:
-1. `TelemetriSaglayici`: Harici GPS dosyası/sensörü varsa gerçek koordinatları okur;
-   yoksa Ankara Büyükşehir Belediyesi ana arter rotaları (Atatürk Bulvarı,
-   Dumlupınar Bulvarı, Mevlana Bulvarı vb.) üzerinde gerçekçi araç konumu,
-   anlık hız (km/s) ve bölge adı üretir.
-2. `OperatorAlarmSistemi`: 'Buyuk' şiddetli kritik yol hasarları tespit edildiğinde
-   araç içi operatör için görsel HUD alarm şeridi, sesli uyarı (opsiyonel) ve
-   `raporlar/kritik_alarmlar.log` kaydı oluşturur.
+Kural: konum bilinmiyorsa UYDURULMAZ. Simülasyon yalnızca `--gps-simulasyon`
+ile açılır ve ürettiği her kayıt "simüle" olarak işaretlenir.
 """
 
-import os
+import bisect
+import csv
+import datetime as dt
 import json
+import os
 import time
-import threading
-import argparse
+import xml.etree.ElementTree as ET
+
 import cv2
 
 import config
 
 
-class TelemetriSaglayici:
-    """Ankara ana arter rotaları ve harici GPS kaynağı destekli telemetri üretici."""
+def gps_izi_oku(yol):
+    """GPX izi ya da `saniye,enlem,boylam[,hiz_kmh]` CSV -> saniyeye göre sıralı liste."""
+    if yol.lower().endswith(".gpx"):
+        noktalar, ilk = [], None
+        for eleman in ET.parse(yol).getroot().iter():
+            if not eleman.tag.endswith("trkpt"):
+                continue
+            zaman = next((c.text for c in eleman if c.tag.endswith("time")), None)
+            if zaman is None:
+                raise ValueError("GPX noktalarında <time> yok; video ile eşlenemez.")
+            t = dt.datetime.fromisoformat(zaman.strip().replace("Z", "+00:00")).timestamp()
+            ilk = t if ilk is None else ilk
+            noktalar.append((t - ilk, float(eleman.get("lat")), float(eleman.get("lon")), None))
+    else:
+        with open(yol, newline="", encoding="utf-8-sig") as f:
+            noktalar = [
+                (float(s["saniye"]), float(s["enlem"]), float(s["boylam"]),
+                 float(s["hiz_kmh"]) if s.get("hiz_kmh") else None)
+                for s in csv.DictReader(f)
+            ]
+    if not noktalar:
+        raise ValueError(f"GPS izinde nokta yok: {yol}")
+    for _, enlem, boylam, _ in noktalar:
+        if not (-90 <= enlem <= 90 and -180 <= boylam <= 180):
+            raise ValueError("GPS izinde geçersiz koordinat var.")
+    return sorted(noktalar)
 
-    ANKARA_ARTERLERI = [
+
+class TelemetriSaglayici:
+    SIMULASYON_ROTALARI = [
         ("Kızılay - Atatürk Bulvarı", 39.920770, 32.854110, 39.932500, 32.855800),
         ("Çankaya - Cinnah Caddesi", 39.901200, 32.862400, 39.914500, 32.859100),
         ("Eskişehir Yolu - Dumlupınar Blv.", 39.907800, 32.785400, 39.912400, 32.811200),
@@ -32,166 +54,112 @@ class TelemetriSaglayici:
         ("Ulus - Cumhuriyet Caddesi", 39.941200, 32.854300, 39.948900, 32.861500),
     ]
 
-    def __init__(self, harici_gps_dosyasi=None):
-        self.harici_gps_dosyasi = harici_gps_dosyasi or os.path.join(
-            config.RAPORLAR_DIZINI, "canli_gps.json"
-        )
+    def __init__(self, gps_izi=None, simulasyon=False, canli_dosya=None, gecerlilik_sn=5.0, iz_kaymasi_sn=0.0):
+        self.iz = gps_izi_oku(gps_izi) if gps_izi else None
+        self.simulasyon = bool(simulasyon)
+        self.canli_dosya = canli_dosya or config.CANLI_GPS_YOLU
+        self.gecerlilik_sn = gecerlilik_sn
+        self.iz_kaymasi_sn = iz_kaymasi_sn
 
-    def konum_getir(self, kare_no=0, ek_bilgi=None):
-        """
-        Önce `ek_bilgi` sözlüğünü, ardından varsa `canli_gps.json` dosyasını kontrol eder;
-        hiçbiri yoksa kare numarasına göre gerçekçi Ankara bulvar koordinatı döndürür.
-        """
-        if ek_bilgi and "enlem" in ek_bilgi and "boylam" in ek_bilgi:
-            return {
-                "enlem": round(float(ek_bilgi["enlem"]), 6),
-                "boylam": round(float(ek_bilgi["boylam"]), 6),
-                "hiz_kmh": round(float(ek_bilgi.get("hiz_kmh", 42.0)), 1),
-                "konum_aciklama": ek_bilgi.get("konum_aciklama", "Harici GPS Sensörü"),
-            }
+    def konum_getir(self, kare_no=0, video_sn=None):
+        """Konum sözlüğü ya da None."""
+        if self.iz is not None:
+            return None if video_sn is None else self._izden(video_sn + self.iz_kaymasi_sn)
+        if self.simulasyon:
+            return self._simule(kare_no)
+        return self._canli()
 
-        if os.path.exists(self.harici_gps_dosyasi):
-            try:
-                with open(self.harici_gps_dosyasi, "r", encoding="utf-8") as f:
-                    veri = json.load(f)
-                if "enlem" in veri and "boylam" in veri:
-                    return {
-                        "enlem": round(float(veri["enlem"]), 6),
-                        "boylam": round(float(veri["boylam"]), 6),
-                        "hiz_kmh": round(float(veri.get("hiz_kmh", 45.0)), 1),
-                        "konum_aciklama": veri.get("konum_aciklama", "Canlı Araç GPS"),
-                    }
-            except (json.JSONDecodeError, OSError, ValueError):
-                pass
-
-        # Ankara arterleri üzerinde kesintisiz rota interpolasyonu
-        segment_uzunlugu = 450
-        arter_indeks = (int(kare_no) // segment_uzunlugu) % len(self.ANKARA_ARTERLERI)
-        arter_adi, bas_lat, bas_lon, bit_lat, bit_lon = self.ANKARA_ARTERLERI[arter_indeks]
-        oran = (int(kare_no) % segment_uzunlugu) / float(segment_uzunlugu)
-
-        enlem = round(bas_lat + (bit_lat - bas_lat) * oran, 6)
-        boylam = round(bas_lon + (bit_lon - bas_lon) * oran, 6)
-        hiz_kmh = round(38.0 + ((int(kare_no) % 17) * 0.6), 1)
-
+    def _izden(self, sn):
+        zamanlar = [n[0] for n in self.iz]
+        if sn < zamanlar[0] - self.gecerlilik_sn or sn > zamanlar[-1] + self.gecerlilik_sn:
+            return None
+        i = bisect.bisect_left(zamanlar, sn)
+        a, b = self.iz[max(0, i - 1)], self.iz[min(len(self.iz) - 1, i)]
+        oran = 0.0 if b[0] == a[0] else min(1.0, max(0.0, (sn - a[0]) / (b[0] - a[0])))
         return {
-            "enlem": enlem,
-            "boylam": boylam,
-            "hiz_kmh": hiz_kmh,
-            "konum_aciklama": f"Ankara / {arter_adi}",
+            "enlem": round(a[1] + (b[1] - a[1]) * oran, 6),
+            "boylam": round(a[2] + (b[2] - a[2]) * oran, 6),
+            "hiz_kmh": a[3], "konum_aciklama": "GPS izi", "simule": False,
+        }
+
+    def _canli(self):
+        """Harici bir GPS istemcisinin yazdığı dosya; bayatsa kullanılmaz."""
+        try:
+            if time.time() - os.path.getmtime(self.canli_dosya) > self.gecerlilik_sn:
+                return None
+            with open(self.canli_dosya, encoding="utf-8") as f:
+                v = json.load(f)
+            enlem, boylam = float(v["enlem"]), float(v["boylam"])
+            if not (-90 <= enlem <= 90 and -180 <= boylam <= 180):
+                return None
+            return {
+                "enlem": round(enlem, 6), "boylam": round(boylam, 6), "hiz_kmh": v.get("hiz_kmh"),
+                "konum_aciklama": str(v.get("konum_aciklama", "Araç GPS"))[:120], "simule": False,
+            }
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+
+    def _simule(self, kare_no):
+        parca = 450
+        ad, e1, b1, e2, b2 = self.SIMULASYON_ROTALARI[(int(kare_no) // parca) % len(self.SIMULASYON_ROTALARI)]
+        oran = (int(kare_no) % parca) / float(parca)
+        return {
+            "enlem": round(e1 + (e2 - e1) * oran, 6),
+            "boylam": round(b1 + (b2 - b1) * oran, 6),
+            "hiz_kmh": round(38.0 + (int(kare_no) % 17) * 0.6, 1),
+            "konum_aciklama": f"SİMÜLASYON / {ad}",
+            "simule": True,
         }
 
 
 class OperatorAlarmSistemi:
-    """Kritik ('Buyuk') yol hasarlarında görsel, sesli ve log tabanlı alarm yöneticisi."""
-
-    def __init__(self, sesli_alarm=False, alarm_suresi_kare=25, log_yolu=None):
-        config.klasorleri_hazirla()
+    def __init__(self, sesli_alarm=False, alarm_suresi_kare=45, log_yolu=None):
         self.sesli_alarm = bool(sesli_alarm)
         self.alarm_suresi_kare = int(alarm_suresi_kare)
-        self.log_yolu = log_yolu or os.path.join(config.RAPORLAR_DIZINI, "kritik_alarmlar.log")
-
-        self.aktif_alarm_mesaji = None
-        self.alarm_bitis_karesi = -1
-        self.bildirilen_hasar_idleri = set()
+        self.log_yolu = log_yolu or config.ALARM_LOG_YOLU
+        self.bildirilen = set()
+        self.mesaj = None
+        self.bitis = -1
         self.toplam_kritik_alarm = 0
 
-    def _ses_cal_async(self):
+    def yeni_tur(self):
+        self.bildirilen.clear()
+
+    def kontrol_et_ve_tetikle(self, tespitler, kare_no):
+        """Büyük sınıfa ilk kez giren her hasar için bir alarm."""
+        tetiklenen = []
+        for t in tespitler:
+            if t["siddet"] != "Buyuk" or t["hasar_id"] in self.bildirilen:
+                continue
+            self.bildirilen.add(t["hasar_id"])
+            self.toplam_kritik_alarm += 1
+            self.mesaj = f"KRITIK: BUYUK CUKUR #{t['hasar_id']} (guven {t['guven_yuzde']})"
+            self.bitis = kare_no + self.alarm_suresi_kare
+            tetiklenen.append(self.mesaj)
+            try:
+                os.makedirs(os.path.dirname(os.path.abspath(self.log_yolu)), exist_ok=True)
+                with open(self.log_yolu, "a", encoding="utf-8") as f:
+                    f.write(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] kare {kare_no} {self.mesaj}\n")
+            except OSError:
+                pass
+            self._ses()
+        return tetiklenen
+
+    def _ses(self):
         if not self.sesli_alarm:
             return
         try:
             import winsound
 
-            threading.Thread(
-                target=lambda: winsound.Beep(1200, 180),
-                daemon=True,
-            ).start()
-        except Exception:
-            pass
+            winsound.PlaySound("SystemExclamation", winsound.SND_ALIAS | winsound.SND_ASYNC)
+        except ImportError:
+            print("\a", end="", flush=True)
 
-    def kontrol_et_ve_tetikle(self, hasar_listesi, mevcut_kare_no):
-        """
-        Yeni veya güncellenen hasarlar içinde 'Buyuk' şiddetli olanları yakalar
-        ve daha önce alarm verilmediyse kritik alarm üretir.
-        """
-        tetiklenenler = []
-        for h in hasar_listesi:
-            hid = int(h.get("id") or h.get("hasar_id") or 0)
-            siddet = h.get("siddet", "Kucuk")
-            if siddet == "Buyuk" and hid not in self.bildirilen_hasar_idleri:
-                self.bildirilen_hasar_idleri.add(hid)
-                self.toplam_kritik_alarm += 1
-                guven_str = h.get("guven") or h.get("guven_yuzde") or "%50"
-                self.aktif_alarm_mesaji = (
-                    f"KRITIK UYARI: BUYUK CUKUR #{hid:02d} TESPIT EDILDI (Guven: {guven_str})"
-                )
-                self.alarm_bitis_karesi = int(mevcut_kare_no) + self.alarm_suresi_kare
-
-                zaman_str = time.strftime("%Y-%m-%d %H:%M:%S")
-                log_satiri = (
-                    f"[{zaman_str}] KRITIK ALARM | Hasar #{hid:02d} | Kare: {mevcut_kare_no} | "
-                    f"Siddet: Buyuk | Guven: {guven_str}\n"
-                )
-                try:
-                    with open(self.log_yolu, "a", encoding="utf-8") as f:
-                        f.write(log_satiri)
-                except OSError:
-                    pass
-
-                self._ses_cal_async()
-                tetiklenenler.append(self.aktif_alarm_mesaji)
-
-        return tetiklenenler
-
-    def alarm_seridi_ciz(self, kare, mevcut_kare_no):
-        """Aktif bir kritik alarm varsa ekranın alt kısmına kırmızı uyarı şeridi çizer."""
-        if not self.aktif_alarm_mesaji or int(mevcut_kare_no) > self.alarm_bitis_karesi:
+    def alarm_seridi_ciz(self, kare, kare_no):
+        if not self.mesaj or kare_no > self.bitis:
             return kare
-
         cizim = kare.copy()
         h, w = cizim.shape[:2]
-        serit_h = 32
-        ust_y = h - serit_h
-
-        katman = cizim.copy()
-        cv2.rectangle(katman, (0, ust_y), (w, h), (0, 0, 210), -1)
-        cv2.addWeighted(katman, 0.85, cizim, 0.15, 0, cizim)
-
-        cv2.putText(
-            cizim,
-            self.aktif_alarm_mesaji,
-            (14, h - 10),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.52,
-            (255, 255, 255),
-            2,
-            cv2.LINE_AA,
-        )
+        cv2.rectangle(cizim, (0, h - 30), (w, h), (0, 0, 190), -1)
+        cv2.putText(cizim, self.mesaj, (12, h - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1, cv2.LINE_AA)
         return cizim
-
-
-def _test_telemetri_ve_alarm():
-    import numpy as np
-
-    ts = TelemetriSaglayici()
-    k1 = ts.konum_getir(kare_no=100)
-    k2 = ts.konum_getir(kare_no=600)
-    assert "Ankara /" in k1["konum_aciklama"] and k1["hiz_kmh"] > 0
-    assert k1["konum_aciklama"] != k2["konum_aciklama"], "Arter geçişi çalışmadı!"
-
-    alarm = OperatorAlarmSistemi(sesli_alarm=False, alarm_suresi_kare=10)
-    bos_kare = np.zeros((360, 640, 3), dtype=np.uint8)
-    tetik = alarm.kontrol_et_ve_tetikle(
-        [{"id": 8, "siddet": "Buyuk", "guven": "%59"}], mevcut_kare_no=709
-    )
-    assert len(tetik) == 1 and alarm.toplam_kritik_alarm == 1
-    cizimli = alarm.alarm_seridi_ciz(bos_kare, mevcut_kare_no=712)
-    assert cizimli.sum() > 0, "Alarm şeridi kare üzerine çizilmedi!"
-    print("[DOĞRULANDI] TelemetriSaglayici ve OperatorAlarmSistemi testleri başarılı.")
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="ABB Yol Telemetri ve Operatör Alarm Modülü")
-    parser.add_argument("--test", action="store_true", default=True, help="Birim testleri çalıştır")
-    args = parser.parse_args()
-    _test_telemetri_ve_alarm()

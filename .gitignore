@@ -1,18 +1,14 @@
-# Python önbellek ve derleme dosyaları
 __pycache__/
 *.py[cod]
-*$py.class
 .venv/
 venv/
 env/
+.DS_Store
 
-# SQLite geçici WAL / SHM dosyaları
+# Üretilen her şey (veritabanı, kanıtlar, raporlar, videolar, eğitim verisi)
+veri/
+!testler/veri/
 *.db-shm
 *.db-wal
 
-# Alt klasördeki harici klonlanmış depo ve büyük ham eğitim klasörleri
 Pothole_Detection_YOLOv8/
-egitim_resimleri/
-egitim_resimleri_150/
-yolo_veri_seti/images/
-ciktilar/abb_cukur_egitim/

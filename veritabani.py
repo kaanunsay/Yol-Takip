@@ -1,270 +1,253 @@
-"""
-ABB Yol - SQLite Veritabanı Yöneticisi (`veritabani.py`)
+"""SQLite: sistemin tek doğru veri kaynağı.
 
-Tespit edilen yol hasarlarını `raporlar/abb_yol_hasar.db` SQLite veritabanında
-saklar, sorgular ve saha ekiplerinin onarım durumu (`Beklemede`, `Ekibe Atandi`,
-`Onarildi`) güncellemelerini yönetir.
+Kayıtlar çalışmalar arasında korunur; saha ekibinin girdiği onarım durumu ve
+notlar hiçbir tespit çalışmasında silinmez. JSON/CSV/GeoJSON/KML/HTML buradan üretilir.
 """
 
-import os
-import json
-import time
-import sqlite3
 import argparse
+import json
+import math
+import os
+import shutil
+import sqlite3
+import time
+from contextlib import contextmanager
 
 import config
-from muhendislik_analizi import MuhendislikAnalizcisi
+
+GECERLI_DURUMLAR = ("Beklemede", "Ekibe Atandi", "Onarildi")
+MAKS_NOT_UZUNLUGU = 500
+
+_ALANLAR = (
+    "tur", "siddet", "guven", "genislik_m", "uzunluk_m", "derinlik_cm", "alan_m2", "asfalt_kg",
+    "maliyet_tl", "sla", "kaynak", "kaynak_kimligi", "oturum", "kare_no", "video_sn", "zaman",
+    "enlem", "boylam", "konum_aciklama", "konum_simule", "hiz_kmh", "kutu", "kanit_dosyasi",
+    "gecis_sayisi",
+)
+
+
+def _simdi():
+    return time.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def mesafe_metre(enlem1, boylam1, enlem2, boylam2):
+    r = 6371000.0
+    f1, f2 = math.radians(enlem1), math.radians(enlem2)
+    a = (math.sin((f2 - f1) / 2) ** 2
+         + math.cos(f1) * math.cos(f2) * math.sin(math.radians(boylam2 - boylam1) / 2) ** 2)
+    return 2 * r * math.asin(math.sqrt(a))
 
 
 class VeritabaniYoneticisi:
-    """SQLite tabanlı kurumsal yol hasar kayıt ve iş emri takip yöneticisi."""
-
-    GECERLI_DURUMLAR = ("Beklemede", "Ekibe Atandi", "Onarildi")
+    GECERLI_DURUMLAR = GECERLI_DURUMLAR
 
     def __init__(self, db_yolu=None):
-        config.klasorleri_hazirla()
         self.db_yolu = db_yolu or config.VERITABANI_YOLU
         os.makedirs(os.path.dirname(os.path.abspath(self.db_yolu)), exist_ok=True)
-        self._tablolari_olustur()
+        with self._baglanti() as conn:
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute(
+                """CREATE TABLE IF NOT EXISTS hasarlar (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    tur TEXT NOT NULL, siddet TEXT NOT NULL, guven REAL NOT NULL,
+                    genislik_m REAL, uzunluk_m REAL, derinlik_cm REAL, alan_m2 REAL,
+                    asfalt_kg REAL, maliyet_tl REAL, sla TEXT,
+                    kaynak TEXT, kaynak_kimligi TEXT, oturum TEXT,
+                    kare_no INTEGER, video_sn REAL, zaman TEXT,
+                    enlem REAL, boylam REAL, konum_aciklama TEXT, konum_simule INTEGER DEFAULT 0, hiz_kmh REAL,
+                    kutu TEXT, kanit_dosyasi TEXT, gecis_sayisi INTEGER DEFAULT 1,
+                    onarim_durumu TEXT NOT NULL DEFAULT 'Beklemede',
+                    ekip_notu TEXT NOT NULL DEFAULT '',
+                    guncellenme_zamani TEXT)"""
+            )
+            conn.execute("CREATE INDEX IF NOT EXISTS ix_kaynak ON hasarlar (kaynak_kimligi, kare_no)")
+            conn.execute("CREATE INDEX IF NOT EXISTS ix_konum ON hasarlar (enlem, boylam)")
 
-    def _baglanti_ac(self):
+    @contextmanager
+    def _baglanti(self):
+        """İşlem yapar ve bağlantıyı KAPATIR (7/24 çalışmada dosya tanıtıcısı sızmasın)."""
         conn = sqlite3.connect(self.db_yolu, timeout=15.0)
         conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA journal_mode=WAL;")
-        return conn
+        try:
+            with conn:
+                yield conn
+        finally:
+            conn.close()
 
-    def _tablolari_olustur(self):
-        with self._baglanti_ac() as conn:
-            conn.execute(
-                """
-                CREATE TABLE IF NOT EXISTS hasarlar (
-                    id INTEGER PRIMARY KEY,
-                    tur TEXT NOT NULL,
-                    siddet TEXT NOT NULL,
-                    guven TEXT NOT NULL,
-                    guven_skoru REAL NOT NULL,
-                    alan_orani_yuzde REAL NOT NULL,
-                    kare_no INTEGER NOT NULL,
-                    zaman TEXT NOT NULL,
-                    enlem REAL NOT NULL,
-                    boylam REAL NOT NULL,
-                    konum_aciklama TEXT,
-                    kutu_x1 INTEGER,
-                    kutu_y1 INTEGER,
-                    kutu_x2 INTEGER,
-                    kutu_y2 INTEGER,
-                    genislik INTEGER,
-                    yukseklik INTEGER,
-                    kanit_dosyasi TEXT,
-                    onarim_durumu TEXT DEFAULT 'Beklemede',
-                    ekip_notu TEXT DEFAULT '',
-                    guncellenme_zamani TEXT
-                )
-                """
+    # ── yazma ───────────────────────────────────────────────────
+    def ekle(self, alanlar):
+        veri = {a: alanlar.get(a) for a in _ALANLAR}
+        veri["kutu"] = json.dumps(veri["kutu"])
+        veri["gecis_sayisi"] = veri["gecis_sayisi"] or 1
+        veri["konum_simule"] = int(bool(veri["konum_simule"]))
+        sutunlar = ", ".join(veri) + ", guncellenme_zamani"
+        with self._baglanti() as conn:
+            cur = conn.execute(
+                f"INSERT INTO hasarlar ({sutunlar}) VALUES ({', '.join('?' * (len(veri) + 1))})",
+                (*veri.values(), _simdi()),
             )
-            conn.commit()
+            return cur.lastrowid
 
-    def sifirla(self):
-        """Veritabanındaki tüm hasar kayıtlarını temizler."""
-        with self._baglanti_ac() as conn:
-            conn.execute("DELETE FROM hasarlar")
-            conn.commit()
-
-    def hasar_ekle_veya_guncelle(self, kayit):
-        """
-        `RaporlamaYoneticisi` tarafından üretilen hasar sözlüğünü veritabanına
-        ekler veya aynı ID mevcutsa (onarım durumunu koruyarak) günceller.
-        """
-        kutu = kayit.get("kutu", [0, 0, 0, 0])
-        gps = kayit.get("gps", {})
-        simdi = time.strftime("%Y-%m-%d %H:%M:%S")
-        hasar_id = int(kayit["id"])
-
-        with self._baglanti_ac() as conn:
-            mevcut = conn.execute(
-                "SELECT onarim_durumu, ekip_notu FROM hasarlar WHERE id = ?",
-                (hasar_id,),
-            ).fetchone()
-
-            onarim_durumu = (
-                mevcut["onarim_durumu"]
-                if mevcut and mevcut["onarim_durumu"]
-                else kayit.get("onarim_durumu", "Beklemede")
+    def guncelle(self, hasar_id, alanlar):
+        veri = {a: v for a, v in alanlar.items() if a in _ALANLAR}
+        if "kutu" in veri:
+            veri["kutu"] = json.dumps(veri["kutu"])
+        if not veri:
+            return False
+        atamalar = ", ".join(f"{a} = ?" for a in veri)
+        with self._baglanti() as conn:
+            cur = conn.execute(
+                f"UPDATE hasarlar SET {atamalar}, guncellenme_zamani = ? WHERE id = ?",
+                (*veri.values(), _simdi(), int(hasar_id)),
             )
-            ekip_notu = (
-                mevcut["ekip_notu"]
-                if mevcut and mevcut["ekip_notu"]
-                else kayit.get("ekip_notu", "")
-            )
-
-            conn.execute(
-                """
-                INSERT OR REPLACE INTO hasarlar (
-                    id, tur, siddet, guven, guven_skoru, alan_orani_yuzde,
-                    kare_no, zaman, enlem, boylam, konum_aciklama,
-                    kutu_x1, kutu_y1, kutu_x2, kutu_y2, genislik, yukseklik,
-                    kanit_dosyasi, onarim_durumu, ekip_notu, guncellenme_zamani
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    hasar_id,
-                    kayit.get("tur", "Cukur"),
-                    kayit.get("siddet", "Kucuk"),
-                    kayit.get("guven", "%0"),
-                    float(kayit.get("guven_skoru", 0.0)),
-                    float(kayit.get("alan_orani_yuzde", 0.0)),
-                    int(kayit.get("kare_no", 0)),
-                    kayit.get("zaman", simdi),
-                    float(gps.get("enlem", 39.92077)),
-                    float(gps.get("boylam", 32.85411)),
-                    gps.get("konum_aciklama", "Ankara / ABB Saha"),
-                    int(kutu[0]),
-                    int(kutu[1]),
-                    int(kutu[2]),
-                    int(kutu[3]),
-                    int(kayit.get("genislik", kutu[2] - kutu[0])),
-                    int(kayit.get("yukseklik", kutu[3] - kutu[1])),
-                    kayit.get("kanit_dosyasi", ""),
-                    onarim_durumu,
-                    ekip_notu,
-                    simdi,
-                ),
-            )
-            conn.commit()
-
-    def durum_guncelle(self, hasar_id, yeni_durum, ekip_notu=None):
-        """Belirtilen hasarın saha onarım durumunu ('Beklemede', 'Ekibe Atandi', 'Onarildi') günceller."""
-        if yeni_durum not in self.GECERLI_DURUMLAR:
-            raise ValueError(f"Geçersiz durum: {yeni_durum}. Geçerli olanlar: {self.GECERLI_DURUMLAR}")
-
-        simdi = time.strftime("%Y-%m-%d %H:%M:%S")
-        with self._baglanti_ac() as conn:
-            if ekip_notu is not None:
-                cur = conn.execute(
-                    "UPDATE hasarlar SET onarim_durumu = ?, ekip_notu = ?, guncellenme_zamani = ? WHERE id = ?",
-                    (yeni_durum, str(ekip_notu), simdi, int(hasar_id)),
-                )
-            else:
-                cur = conn.execute(
-                    "UPDATE hasarlar SET onarim_durumu = ?, guncellenme_zamani = ? WHERE id = ?",
-                    (yeni_durum, simdi, int(hasar_id)),
-                )
-            conn.commit()
             return cur.rowcount > 0
 
+    def durum_guncelle(self, hasar_id, yeni_durum, ekip_notu=None):
+        if yeni_durum not in GECERLI_DURUMLAR:
+            raise ValueError(f"Geçersiz durum: {yeni_durum}. Geçerli olanlar: {GECERLI_DURUMLAR}")
+        atamalar, degerler = ["onarim_durumu = ?"], [yeni_durum]
+        if ekip_notu is not None:
+            atamalar.append("ekip_notu = ?")
+            degerler.append(str(ekip_notu)[:MAKS_NOT_UZUNLUGU])
+        with self._baglanti() as conn:
+            cur = conn.execute(
+                f"UPDATE hasarlar SET {', '.join(atamalar)}, guncellenme_zamani = ? WHERE id = ?",
+                (*degerler, _simdi(), int(hasar_id)),
+            )
+            return cur.rowcount > 0
+
+    def yedekle_ve_sifirla(self):
+        """Yalnızca açıkça istenince (--sifirla). Silmeden önce yedek alır."""
+        yedek = f"{self.db_yolu}.yedek_{time.strftime('%Y%m%d_%H%M%S')}"
+        with self._baglanti() as conn:
+            conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        shutil.copy2(self.db_yolu, yedek)
+        with self._baglanti() as conn:
+            conn.execute("DELETE FROM hasarlar")
+        return yedek
+
+    # ── okuma ───────────────────────────────────────────────────
     @staticmethod
-    def _satir_sozluge(row):
-        kutu = [row["kutu_x1"], row["kutu_y1"], row["kutu_x2"], row["kutu_y2"]]
-        siddet = row["siddet"]
-        muh = MuhendislikAnalizcisi.hasar_maliyeti_hesapla(kutu, siddet)
+    def _sozluk(r):
+        kutu = json.loads(r["kutu"]) if r["kutu"] else [0, 0, 0, 0]
+        gps = None
+        if r["enlem"] is not None and r["boylam"] is not None:
+            gps = {
+                "enlem": r["enlem"], "boylam": r["boylam"], "hiz_kmh": r["hiz_kmh"],
+                "konum_aciklama": r["konum_aciklama"] or "", "simule": bool(r["konum_simule"]),
+            }
         return {
-            "id": row["id"],
-            "tur": row["tur"],
-            "siddet": siddet,
-            "guven": row["guven"],
-            "guven_skoru": row["guven_skoru"],
-            "alan_orani_yuzde": row["alan_orani_yuzde"],
-            "muhendislik": muh,
-            "kare_no": row["kare_no"],
-            "zaman": row["zaman"],
-            "kutu": kutu,
-            "genislik": row["genislik"],
-            "yukseklik": row["yukseklik"],
-            "gps": {
-                "enlem": row["enlem"],
-                "boylam": row["boylam"],
-                "konum_aciklama": row["konum_aciklama"],
+            "id": r["id"],
+            "tur": r["tur"],
+            "siddet": r["siddet"],
+            "guven": f"%{int(round(r['guven'] * 100))}",
+            "guven_skoru": r["guven"],
+            "muhendislik": {
+                "tahmini_genislik_cm": round((r["genislik_m"] or 0) * 100, 1),
+                "tahmini_uzunluk_cm": round((r["uzunluk_m"] or 0) * 100, 1),
+                "tahmini_derinlik_cm": r["derinlik_cm"],
+                "alan_m2": r["alan_m2"],
+                "gereken_asfalt_kg": r["asfalt_kg"],
+                "tahmini_maliyet_tl": r["maliyet_tl"],
+                "sla_suresi": r["sla"],
             },
-            "kanit_dosyasi": row["kanit_dosyasi"],
-            "onarim_durumu": row["onarim_durumu"],
-            "ekip_notu": row["ekip_notu"] or "",
-            "guncellenme_zamani": row["guncellenme_zamani"] or row["zaman"],
+            "kaynak": r["kaynak"],
+            "kare_no": r["kare_no"],
+            "video_sn": r["video_sn"],
+            "zaman": r["zaman"],
+            "kutu": kutu,
+            "gps": gps,
+            "kanit_dosyasi": r["kanit_dosyasi"],
+            "gecis_sayisi": r["gecis_sayisi"],
+            "onarim_durumu": r["onarim_durumu"],
+            "ekip_notu": r["ekip_notu"],
+            "guncellenme_zamani": r["guncellenme_zamani"],
         }
 
-    def tum_hasarlari_getir(self, siddet=None, onarim_durumu=None):
-        """Filtre kriterlerine uygun tüm hasarları liste olarak döndürür."""
-        sorgu = "SELECT * FROM hasarlar WHERE 1=1"
-        parametreler = []
+    def getir(self, hasar_id):
+        with self._baglanti() as conn:
+            r = conn.execute("SELECT * FROM hasarlar WHERE id = ?", (int(hasar_id),)).fetchone()
+        return self._sozluk(r) if r else None
 
+    def tum_hasarlari_getir(self, siddet=None, onarim_durumu=None):
+        sorgu, p = "SELECT * FROM hasarlar WHERE 1=1", []
         if siddet:
             sorgu += " AND siddet = ?"
-            parametreler.append(siddet)
+            p.append(siddet)
         if onarim_durumu:
             sorgu += " AND onarim_durumu = ?"
-            parametreler.append(onarim_durumu)
+            p.append(onarim_durumu)
+        with self._baglanti() as conn:
+            satirlar = conn.execute(sorgu + " ORDER BY id", p).fetchall()
+        return [self._sozluk(r) for r in satirlar]
 
-        sorgu += " ORDER BY id ASC"
-        with self._baglanti_ac() as conn:
-            satirlar = conn.execute(sorgu, parametreler).fetchall()
-        return [self._satir_sozluge(r) for r in satirlar]
+    def ayni_videoda_bul(self, kaynak_kimligi, kare_no, merkez, haric=(), kare_payi=20, piksel_payi=24):
+        """Aynı video yeniden işlenince (veya döngüde) aynı hasarı iki kez yazma."""
+        with self._baglanti() as conn:
+            satirlar = conn.execute(
+                "SELECT * FROM hasarlar WHERE kaynak_kimligi = ? AND kare_no BETWEEN ? AND ?",
+                (kaynak_kimligi, kare_no - kare_payi, kare_no + kare_payi),
+            ).fetchall()
+        en_iyi, en_iyi_mesafe = None, piksel_payi
+        for r in satirlar:
+            if r["id"] in haric:
+                continue
+            k = json.loads(r["kutu"])
+            d = math.hypot((k[0] + k[2]) / 2 - merkez[0], (k[1] + k[3]) / 2 - merkez[1])
+            if d <= en_iyi_mesafe:
+                en_iyi, en_iyi_mesafe = r, d
+        return self._sozluk(en_iyi) if en_iyi is not None else None
 
-    def json_ile_senkronize_et(self, json_yolu=None):
-        """Mevcut `hasar_raporu.json` dosyasındaki kayıtları SQLite veritabanına aktarır."""
-        yol = json_yolu or config.ANA_HASAR_RAPORU_JSON
-        if not os.path.exists(yol):
-            return 0
-        try:
-            with open(yol, "r", encoding="utf-8") as f:
-                kayitlar = json.load(f)
-        except (json.JSONDecodeError, OSError):
-            return 0
+    def yakinda_bul(self, enlem, boylam, haric=(), metre=None):
+        """Gerçek GPS'te aynı noktadaki açık (onarılmamış) kayıt."""
+        metre = metre or config.COGRAFI_TEKILLESTIRME_METRE
+        derece = metre / 111000.0 * 1.5
+        with self._baglanti() as conn:
+            satirlar = conn.execute(
+                "SELECT * FROM hasarlar WHERE konum_simule = 0 AND onarim_durumu != 'Onarildi' "
+                "AND enlem BETWEEN ? AND ? AND boylam BETWEEN ? AND ?",
+                (enlem - derece, enlem + derece, boylam - derece * 2, boylam + derece * 2),
+            ).fetchall()
+        adaylar = [
+            (mesafe_metre(enlem, boylam, r["enlem"], r["boylam"]), r)
+            for r in satirlar if r["id"] not in haric
+        ]
+        adaylar = [a for a in adaylar if a[0] <= metre]
+        return self._sozluk(min(adaylar, key=lambda a: a[0])[1]) if adaylar else None
 
-        aktarilan = 0
-        if isinstance(kayitlar, list):
-            for k in kayitlar:
-                self.hasar_ekle_veya_guncelle(k)
-                aktarilan += 1
-        return aktarilan
+    def istatistik_ozeti(self, kayitlar=None):
+        from muhendislik_analizi import MuhendislikAnalizcisi
 
-    def istatistik_ozeti(self):
-        """Veritabanındaki kayıtların şiddet ve onarım durumuna göre özetini döndürür."""
-        kayitlar = self.tum_hasarlari_getir()
-        siddet_dagilimi = {"Kucuk": 0, "Orta": 0, "Buyuk": 0}
-        durum_dagilimi = {"Beklemede": 0, "Ekibe Atandi": 0, "Onarildi": 0}
-        toplam_guven = 0.0
-
+        kayitlar = self.tum_hasarlari_getir() if kayitlar is None else kayitlar
+        siddet = {"Kucuk": 0, "Orta": 0, "Buyuk": 0}
+        durum = {d: 0 for d in GECERLI_DURUMLAR}
         for k in kayitlar:
-            s = k.get("siddet", "Kucuk")
-            d = k.get("onarim_durumu", "Beklemede")
-            siddet_dagilimi[s] = siddet_dagilimi.get(s, 0) + 1
-            durum_dagilimi[d] = durum_dagilimi.get(d, 0) + 1
-            toplam_guven += float(k.get("guven_skoru", 0.0))
-
-        toplam = len(kayitlar)
-        maliyet_ozeti = MuhendislikAnalizcisi.genel_maliyet_ozeti(kayitlar)
+            siddet[k["siddet"]] = siddet.get(k["siddet"], 0) + 1
+            durum[k["onarim_durumu"]] = durum.get(k["onarim_durumu"], 0) + 1
+        n = len(kayitlar)
         return {
             "veritabani_yolu": self.db_yolu,
-            "toplam_kayit": toplam,
-            "ortalama_guven": round(toplam_guven / toplam, 4) if toplam > 0 else 0.0,
-            "siddet_dagilimi": siddet_dagilimi,
-            "durum_dagilimi": durum_dagilimi,
-            "maliyet_ozeti": maliyet_ozeti,
+            "toplam_kayit": n,
+            "ortalama_guven": round(sum(k["guven_skoru"] for k in kayitlar) / n, 4) if n else 0.0,
+            "siddet_dagilimi": siddet,
+            "durum_dagilimi": durum,
+            "maliyet_ozeti": MuhendislikAnalizcisi.genel_maliyet_ozeti(kayitlar),
+            "simule_konum_var": any(k["gps"] and k["gps"]["simule"] for k in kayitlar),
         }
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="ABB Yol SQLite Veritabanı Yöneticisi")
-    parser.add_argument("--senkronize", action="store_true", default=True, help="hasar_raporu.json ile senkronize et")
-    parser.add_argument("--durum-guncelle", type=int, default=None, help="Durumu güncellenecek Hasar ID")
-    parser.add_argument("--yeni-durum", default="Ekibe Atandi", help="Yeni durum (Beklemede / Ekibe Atandi / Onarildi)")
-    parser.add_argument("--not-metni", default=None, help="Saha ekip notu")
+    parser = argparse.ArgumentParser(description="Yol hasar veritabanı")
+    parser.add_argument("--durum-guncelle", type=int, metavar="ID")
+    parser.add_argument("--yeni-durum", default="Ekibe Atandi", choices=GECERLI_DURUMLAR)
+    parser.add_argument("--not-metni")
     args = parser.parse_args(argv)
-
     vt = VeritabaniYoneticisi()
-    if args.senkronize:
-        aktarilan = vt.json_ile_senkronize_et()
-        print(f"[VERİTABANI] JSON raporundan {aktarilan} kayıt SQLite veritabanına senkronize edildi.")
-
     if args.durum_guncelle is not None:
-        basarili = vt.durum_guncelle(args.durum_guncelle, args.yeni_durum, args.not_metni)
-        print(f"[GÜNCELLEME] Hasar #{args.durum_guncelle} -> '{args.yeni_durum}' (Başarılı: {basarili})")
-
-    ozet = vt.istatistik_ozeti()
-    print(f"[ÖZET] Veritabanı : {ozet['veritabani_yolu']}")
-    print(f"[ÖZET] Toplam     : {ozet['toplam_kayit']} kayıt (Ort. Güven: {ozet['ortalama_guven']})")
-    print(f"[ÖZET] Şiddet     : {ozet['siddet_dagilimi']}")
-    print(f"[ÖZET] İş Emri    : {ozet['durum_dagilimi']}")
-    return ozet
+        ok = vt.durum_guncelle(args.durum_guncelle, args.yeni_durum, args.not_metni)
+        print(f"Hasar #{args.durum_guncelle} -> {args.yeni_durum}: {'tamam' if ok else 'kayıt yok'}")
+    for anahtar, deger in vt.istatistik_ozeti().items():
+        print(f"{anahtar}: {deger}")
 
 
 if __name__ == "__main__":

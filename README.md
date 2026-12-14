@@ -1,137 +1,116 @@
-# ABB Yol - Kameradan Gerçek Zamanlı Yol Hasar (Çukur) Tespit Sistemi
+# Yol Hasar Tespit Sistemi
 
-YOLOv8 derin öğrenme modelleri ve OpenCV görüntü işleme altyapısını kullanarak **araç içi canlı kameralardan (Webcam, USB, RTSP/IP Kamera)** veya **video kayıtlarından** gerçek zamanlı yol hasarı (çukur/bozulma) tespiti, tekilleştirme (tracking), kanıt fotoğraflama ve GPS tabanlı raporlama yapan uçtan uca modüler sistem.
+Araç kamerasından ya da video kaydından yol hasarı (çukur, bozulma) bulan, her hasarı bir kez sayan, kanıt fotoğrafı ve konumuyla kaydeden ve saha ekibinin onarım durumunu takip eden sistem. YOLOv8 + OpenCV + SQLite; web paneli ek paket istemez.
 
----
+## Hızlı başlangıç
 
-## 🏗️ Sistem Mimarisi ve Modüller
+Python 3.9 veya yenisi gerekir.
 
-| Dosya | Açıklama |
-| :--- | :--- |
-| `config.py` | Merkezi yapılandırma modülü. Model/video yolları, ROI sınırları, güven (`conf`) ve IoU eşikleri ile çıktı klasörlerini yönetir. |
-| `kamera_yoneticisi.py` | Canlı kamera (`0`, `1`, RTSP/HTTP URL) ve video dosyası (`videoplayback.mp4`) okuyucu sınıf (`KameraYoneticisi`). Otomatik yeniden bağlanma (auto-reconnect) ve anlık FPS ölçümü içerir. |
-| `tespit_motoru.py` | YOLOv8 çıkarım (inference), ROI (ufuk/gökyüzü) filtreleme, kutu boyutu filtreleme, IoU + merkez mesafe tabanlı nesne takibi (tekilleştirme) ve hasar şiddeti (`Kucuk`, `Orta`, `Buyuk`) sınıflandırma motoru (`TespitMotoru`). |
-| `raporlama.py` | Tespit edilen her yeni tekil hasar için etiketli/kırpılmış kanıt fotoğrafını `kanitlar/` dizinine kaydeden ve GPS/zaman/şiddet verilerini `hasar_raporu.json` ile `raporlar/hasar_raporu.csv` dosyalarına anlık yazan modül (`RaporlamaYoneticisi`). |
-| `ana_sistem.py` | Tüm modülleri birleştiren, canlı HUD bilgi paneli çizen, video kaydı (`ciktilar/`) ve CLI argümanlarını destekleyen ana sistem (`YolHasarTespitSistemi`). |
-| `final_tespit.py` | `ana_sistem.py` ile entegre hızlı çalıştırma giriş noktası. |
-| `web_panel.py` | **Canlı Web Kontrol Merkezi ve CBS Harita Paneli.** İnteraktif Leaflet haritası, canlı MJPEG akışı, kanıt önizleme ve saha iş emri durumu (`Beklemede`, `Ekibe Atandi`, `Onarildi`) yönetimi sağlar. |
-| `veritabani.py` | Tüm tespitleri ve saha onarım durumlarını `raporlar/abb_yol_hasar.db` SQLite veritabanında yöneten modül (`VeritabaniYoneticisi`). |
-| `kurumsal_rapor.py` | Kanıt fotoğrafları gömülü (base64), öncelik sıralı, mühendislik maliyet/tonaj analizli ve doğrudan PDF olarak yazdırılabilir resmi belediye saha raporu (`raporlar/kurumsal_saha_raporu.html`) üretici (`KurumsalRaporUretici`). |
-| `telemetri_ve_alarm.py` | Ankara ana arter rotaları / canlı GPS telemetri sağlayıcısı (`TelemetriSaglayici`) ve `Buyuk` çukurlarda sesli/görsel operatör alarm sistemi (`OperatorAlarmSistemi`). |
-| `muhendislik_analizi.py` | Perspektif düzeltmeli fiziksel alan ($\text{m}^2$), gerekli sıcak asfalt tonajı ($\text{kg}$), tahmini onarım maliyeti ($\text{TL}$), müdahale SLA süresi ve Yol Yüzey Kalite İndeksi (YKİ / PCI: 0-100) hesaplama modülü (`MuhendislikAnalizcisi`). |
-| `cbs_aktarim.py` | Belediye CBS (ArcGIS, QGIS, Google Earth) sistemleriyle uyumlu `raporlar/hasar_haritasi.geojson` (RFC 7946) ve `raporlar/hasar_haritasi.kml` dışa aktarım modülü (`CBSAktarici`). |
-| `kesintisiz_servis.py` | 7/24 kesintisiz çalışma için canlı yayın bellek tamponu (`CanliYayinTamponu`), çalışma süresi/disk/RAM/WAL bakım izleyicisi (`SistemSaglikIzleyici`) ve öz-onarım altyapısı. |
-| `egitim_baslat.py` | Eğitim klasörlerindeki kareleri otomatik etiketleyerek `yolo_veri_seti/data.yaml` oluşturan ve `--egit` ile YOLOv8 model eğitimini başlatan araç. |
-| `onnx_aktar.py` | Çıkarım çözünürlüklerini (`640`, `480`, `320`) ve dışa aktarım hızlarını kıyaslayan optimizasyon aracı. |
-| `test_sistem.py` | Tüm modülleri ve Web API uç noktalarını otomatik doğrulayan birim/entegrasyon test paketi. |
-| `baslat.bat` | Çift tıklamayla tüm özellikleri menüden çalıştırmayı sağlayan Windows kontrol başlatıcısı. |
-| `model_karsilastir.py` | Projedeki YOLOv8 modellerini (`sikikai.pt`, `Pothole-bestYolov8s.pt`, `pothole.pt`) hız (FPS), ROI içi geçerli tespit ve güven skoru açısından kıyaslayan benchmark aracı. |
-| `indir.py` | Model ağırlıklarını (`*.pt`), `weights/` klasörünü ve örnek videoları doğrulayan / harici URL'den model indiren yardımcı araç. |
-| `20kare.py` | Videonun belirli bir saniye aralığından (ör. `17.4` - `20.0` sn) istenen sıklıkta kare çıkaran veri hazırlama betiği. |
-| `kare_cikar.150.py` | Videonun tamamından eşit aralıklarla eğitim/etiketleme karesi (varsayılan: 150 adet) çıkaran yardımcı betik. |
+- **Windows:** `baslat.bat` dosyasına çift tıklayın (ilk açılışta kurulumu kendisi yapar).
+- **macOS / Linux:** `./baslat.sh`
 
----
-
-## ⚙️ Kurulum ve Gereksinimler
-
-Python 3.9+ ortamında gerekli kütüphaneleri yükleyin:
+Elle:
 
 ```bash
-pip install ultralytics opencv-python numpy
+python -m venv .venv
+.venv/bin/pip install -r requirements.txt     # Windows: .venv\Scripts\pip
+.venv/bin/python ana_sistem.py                # örnek video, pencereli (q: çıkış)
 ```
 
-Projedeki model ağırlıklarını ve test videolarını doğrulamak için:
+## Kullanım
 
 ```bash
-python indir.py
+python ana_sistem.py --kaynak 0 --web-panel                  # USB kamera + panel
+python ana_sistem.py --kaynak "rtsp://kullanici:sifre@ip/akis"
+python ana_sistem.py --kaynak yol.mp4 --gps yol.gpx          # gerçek konumlarla
+python ana_sistem.py --headless --kaydet-video               # arayüzsüz, işlenmiş video
+python web_panel.py --tarayici-ac                            # yalnızca panel
+python kurumsal_rapor.py                                     # yazdırılabilir saha raporu
 ```
 
----
+Tüm seçenekler: `python ana_sistem.py --help`
 
-## 🚀 Kullanım Komutları
+### Konum
 
-### 1. Varsayılan Video Kaynağı ile Çalıştırma
+Sistem bilmediği konumu uydurmaz. Üç yol vardır:
+
+| Yöntem | Nasıl |
+| --- | --- |
+| Kayıtlı GPS izi | `--gps iz.gpx` ya da `saniye,enlem,boylam[,hiz_kmh]` sütunlu CSV. Video, izin ortasında başlıyorsa `--gps-kaymasi 12.5` |
+| Canlı GPS | Harici bir program `veri/canli_gps.json` dosyasını yazar: `{"enlem": 39.92, "boylam": 32.85}`. 5 saniyeden eski veri kullanılmaz |
+| Demo | `--gps-simulasyon`. Ankara rotaları üretir; panelde ve raporda **SİMÜLE** yazar |
+
+Konum yoksa kayıt yine oluşur; raporda kaynak adı ve kare numarası görünür.
+
+### Kameranıza göre ayar
+
+Boyut tahmini düz yol varsayımıyla yapılır. Kendi aracınız için ufuk çizgisinin yüksekliğini (`--ufuk`, görüntü yüksekliğine oran) ve kameranın yoldan yüksekliğini (`--kamera-yuksekligi`, metre) verin. Yol bölgesi görüntüde ince bir çerçeveyle çizilir.
+
+## Verileriniz
+
+Her şey `veri/` klasöründedir (`YOL_VERI_DIZINI` ile değiştirilebilir):
+
+```
+veri/yol_hasar.db      tek doğru kaynak (SQLite)
+veri/kanitlar/         her hasarın fotoğrafı
+veri/raporlar/         JSON, CSV, GeoJSON, KML, HTML saha raporu
+veri/ciktilar/         işlenmiş videolar
+```
+
+- Çalışmalar arasında kayıtlar **korunur**. Ekibin girdiği durum ve notlar hiçbir tespit çalışmasında silinmez.
+- Aynı video yeniden işlenirse kayıtlar çoğalmaz. Gerçek GPS'te 4 m içindeki açık bir hasar tekrar görülürse yeni kayıt açılmaz, geçiş sayısı artar.
+- Temiz başlamak için `--sifirla`: önce veritabanını yedekler, sonra boşaltır.
+
+## Web paneli güvenliği
+
+Panel varsayılan olarak yalnızca bu bilgisayardan açılır. `--host 0.0.0.0` ile ağa açarsanız bir erişim anahtarı üretilir ve ekrana anahtarlı adres yazılır. Bağlantı şifresizdir (HTTP): yalnızca güvendiğiniz bir ağda ya da HTTPS sağlayan bir vekil sunucunun arkasında kullanın.
+
+## Doğruluk
+
+`testler/veri/etiketler.json` içinde örnek videonun 24 karesi elle etiketlidir (20 kesin çukur). `python degerlendir.py` sonucu (`sikikai.pt`, giriş 800, güven 0.20, tek kare, takipsiz):
+
+| Kesinlik | Duyarlılık | F1 |
+| :---: | :---: | :---: |
+| 0.86 | 0.90 | 0.88 |
+
+`--tara` diğer güven ve çözünürlük değerlerini, `python model_karsilastir.py` diğer modelleri ölçer.
+
+**Bu sayıları dikkatli okuyun:** ayarlar aynı 20 kutu üzerinde seçildi ve hepsi tek bir videodan (gündüz, kapalı hava, düşük çözünürlük). Başka yol, kamera ve havada başarı farklı, büyük olasılıkla daha düşük olur. Gerçek kullanımdan önce kendi görüntülerinizden etiketli bir küme çıkarıp ölçün.
+
+## Sınırlar
+
+- Boyut, asfalt miktarı ve maliyet tek kameradan **tahmindir**. Derinlik ölçülmez, şiddete göre varsayılır. Birim fiyatlar örnektir (`muhendislik_analizi.py`).
+- Rögar kapağı, yama ve gölge bazen çukur sanılabilir. Ekip göndermeden önce kanıt fotoğrafına bakın.
+- Gece, yağmur ve su dolu çukurlar denenmedi.
+
+## Modeli iyileştirmek
+
 ```bash
-python ana_sistem.py
-# veya
-python final_tespit.py
+python araclar/kare_cikar.py --video yol.mp4 --adet 300
+python araclar/egitim.py hazirla        # taslak etiket üretir
+#  → veri/egitim/veri_seti/labels/ altındaki etiketleri elle düzeltin
+python araclar/egitim.py egit --epochs 30
 ```
 
-### 2. Canlı Kamera (Webcam / USB Kamera / RTSP Akışı) ile Çalıştırma
-```bash
-# Varsayılan Webcam (Kamera ID: 0)
-python ana_sistem.py --kaynak 0
+## Yapı
 
-# Harici USB Kamera (Kamera ID: 1)
-python ana_sistem.py --kaynak 1
+| Dosya | Görevi |
+| --- | --- |
+| `ana_sistem.py` | Boru hattı ve komut satırı (`final_tespit.py` aynı işi yapar) |
+| `kamera_yoneticisi.py` | Video, USB, RTSP; kopan bağlantıya yeniden bağlanma |
+| `tespit_motoru.py` | Model, yol bölgesi filtresi, ölçüm |
+| `takip.py` | Optik akışla araç hareketini telafi eden takip |
+| `geometri.py` | Kutu işlemleri ve piksel → metre |
+| `veritabani.py`, `raporlama.py` | Kayıt, kanıt fotoğrafı, dosya raporları |
+| `telemetri_ve_alarm.py` | GPS kaynakları, büyük çukur alarmı |
+| `web_panel.py`, `web/panel.html` | Harita, canlı görüntü, iş emirleri |
+| `kurumsal_rapor.py`, `cbs_aktarim.py` | Saha raporu, GeoJSON / KML |
+| `config.py` | Tüm ayarlar (`YOL_KURUM_ADI` rapor başlığını değiştirir) |
 
-# IP Kamera / RTSP Akışı
-python ana_sistem.py --kaynak "rtsp://kullanici:sifre@192.168.1.50:554/stream1"
-```
-
-### 3. Headless (Arayüzsüz) Mod ve İşlenmiş Video Kaydı
-Sunucu üzerinde veya pencere açmadan arka planda çalıştırıp işlenmiş videoyu `ciktilar/islenmis_yol_tespit.mp4` olarak kaydetmek için:
-
-```bash
-python ana_sistem.py --kaynak videoplayback.mp4 --headless --kaydet-video
-```
-
-Belirli sayıda kare işlemek ve özel model/eşik seçmek için:
+## Testler
 
 ```bash
-python ana_sistem.py --model sikikai.pt --conf 0.25 --iou 0.45 --roi 0.40 --max-kare 500 --headless --kaydet-video
+python test_sistem.py
 ```
 
-### 4. Model Performans Karşılaştırması (Benchmark)
-```bash
-python model_karsilastir.py
-```
-Sonuçlar konsola tablo olarak yazdırılır ve `raporlar/model_karsilastirma.json` dosyasına kaydedilir.
-
-| Model | Boyut | Ortalama FPS | Geçerli ROI Tespit | Ortalama Güven | Durum |
-| :--- | :---: | :---: | :---: | :---: | :--- |
-| **`sikikai.pt`** | 5.96 MB | ~24.4 FPS | 12 | 0.360 | **Varsayılan (Önerilen)** |
-| `Pothole-bestYolov8s.pt` | 21.50 MB | ~13.1 FPS | 0 | - | Alternatif YOLOv8s |
-| `pothole.pt` | 6.44 MB | ~24.1 FPS | 0 | - | Genel Model |
-
----
-
-## 🛠️ Yardımcı Veri Hazırlama Betikleri
-
-### Belirli Saniye Aralığından Kare Çıkarma (`20kare.py`)
-```bash
-# Varsayılan: 17.4 sn - 20.0 sn arası her 0.2 saniyede bir kare çıkarır
-python 20kare.py
-
-# Özel parametrelerle:
-python 20kare.py --video videoplayback.mp4 --baslangic 10.0 --bitis 15.0 --aralik 0.5 --cikti yeni_cukur_kareleri
-```
-
-### Videodan Eşit Aralıklarla Eğitim Karesi Çıkarma (`kare_cikar.150.py`)
-```bash
-# Varsayılan: Videodan eşit aralıklı 150 kareyi egitim_resimleri_150/ klasörüne çıkarır
-python kare_cikar.150.py
-
-# Özel kare adedi ve çıktı klasörü ile:
-python kare_cikar.150.py --video videoplayback.mp4 --adet 150 --cikti egitim_resimleri_150
-```
-
-### Model ve Veri Doğrulama / İndirme (`indir.py`)
-```bash
-# Mevcut modelleri doğrula ve varsayılan modeli weights/ dizinine yedekle
-python indir.py
-
-# Harici URL'den ağırlık veya örnek video indir
-python indir.py --url "https://ornek-sunucu.com/model.pt" --hedef "weights/ozel_model.pt"
-```
-
----
-
-## 📂 Çıktı ve Rapor Yapısı
-
-Sistem çalıştırıldığında aşağıdaki çıktılar otomatik olarak üretilir:
-
-- **`hasar_raporu.json`**: Tespit edilen her tekil hasarın ID, zaman damgası, kare numarası, tür, şiddet (`Kucuk`, `Orta`, `Buyuk`), güven skoru, kutu koordinatları (`[x1, y1, x2, y2]`), GPS (`enlem`, `boylam`) ve kanıt fotoğrafı yolunu içeren JSON raporu.
-- **`raporlar/hasar_raporu.csv`**: CBS / Excel sistemlerine aktarıma uygun tablosal hasar raporu.
-- **`kanitlar/cukur_<ID>_kare_<KARE>.jpg`**: Her tekil çukur için kırpılmış ve üzerine bilgi etiketi işlenmiş kanıt görselleri.
-- **`ciktilar/islenmis_yol_tespit.mp4`**: `--kaydet-video` seçeneği aktifken kaydedilen, üzerinde ROI çizgisi, tespit kutuları ve canlı HUD bilgi paneli bulunan MP4 video.
+Testler geçici bir klasörde çalışır, `veri/` klasörüne dokunmaz. ultralytics kurulu değilse yalnızca gerçek model testi atlanır.

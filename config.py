@@ -1,91 +1,112 @@
+"""Merkezi yapılandırma.
+
+Üretilen her şey (veritabanı, kanıt fotoğrafları, raporlar, videolar) tek bir
+veri klasörüne yazılır: varsayılan `veri/`, `YOL_VERI_DIZINI` ortam değişkeniyle
+değiştirilebilir. Kod klasörüne hiçbir çıktı yazılmaz.
+"""
+
 import os
 
-# ── Temel Dizin Yolları ─────────────────────────────────────────
 PROJE_DIZINI = os.path.dirname(os.path.abspath(__file__))
-WEIGHTS_DIZINI = os.path.join(PROJE_DIZINI, "weights")
-KANITLAR_DIZINI = os.path.join(PROJE_DIZINI, "kanitlar")
-RAPORLAR_DIZINI = os.path.join(PROJE_DIZINI, "raporlar")
-CIKTILAR_DIZINI = os.path.join(PROJE_DIZINI, "ciktilar")
+VERI_DIZINI = os.path.abspath(os.environ.get("YOL_VERI_DIZINI") or os.path.join(PROJE_DIZINI, "veri"))
 
-# ── Model Ayarları ──────────────────────────────────────────────
-# Projede yer alan yol hasarı tespit modelleri (öncelik sırasına göre)
+KANITLAR_DIZINI = os.path.join(VERI_DIZINI, "kanitlar")
+RAPORLAR_DIZINI = os.path.join(VERI_DIZINI, "raporlar")
+CIKTILAR_DIZINI = os.path.join(VERI_DIZINI, "ciktilar")
+
+VERITABANI_YOLU = os.path.join(VERI_DIZINI, "yol_hasar.db")
+JSON_RAPOR_YOLU = os.path.join(RAPORLAR_DIZINI, "hasar_raporu.json")
+CSV_RAPOR_YOLU = os.path.join(RAPORLAR_DIZINI, "hasar_raporu.csv")
+GEOJSON_RAPOR_YOLU = os.path.join(RAPORLAR_DIZINI, "hasar_haritasi.geojson")
+KML_RAPOR_YOLU = os.path.join(RAPORLAR_DIZINI, "hasar_haritasi.kml")
+KURUMSAL_RAPOR_HTML = os.path.join(RAPORLAR_DIZINI, "kurumsal_saha_raporu.html")
+MODEL_KIYASLAMA_RAPORU_JSON = os.path.join(RAPORLAR_DIZINI, "model_karsilastirma.json")
+SAGLIK_RAPOR_JSON = os.path.join(RAPORLAR_DIZINI, "sistem_saglik.json")
+SAGLIK_LOG_YOLU = os.path.join(RAPORLAR_DIZINI, "sistem_saglik.log")
+ALARM_LOG_YOLU = os.path.join(RAPORLAR_DIZINI, "kritik_alarmlar.log")
+CANLI_KARE_YOLU = os.path.join(VERI_DIZINI, "canli.jpg")
+CANLI_GPS_YOLU = os.path.join(VERI_DIZINI, "canli_gps.json")
+
+ETIKET_YOLU = os.path.join(PROJE_DIZINI, "testler", "veri", "etiketler.json")
+
+KURUM_ADI = os.environ.get("YOL_KURUM_ADI", "Ankara Büyükşehir Belediyesi")
+
+# ── Model ──────────────────────────────────────────────────────
 ADAY_MODELLER = [
     os.path.join(PROJE_DIZINI, "sikikai.pt"),
     os.path.join(PROJE_DIZINI, "Pothole-bestYolov8s.pt"),
     os.path.join(PROJE_DIZINI, "pothole.pt"),
 ]
+VARSAYILAN_MODEL = ADAY_MODELLER[0]
+SINIF_ETIKET_HARITASI = {"Cukur": "Cukur", "pothole": "Cukur", "0": "Cukur", "object": "Yol Hasari"}
 
-# Varsayılan model (mevcut olan ilk aday model seçilir)
-VARSAYILAN_MODEL = next((m for m in ADAY_MODELLER if os.path.exists(m)), ADAY_MODELLER[0])
-YEDEK_GENEL_MODEL = os.path.join(PROJE_DIZINI, "Pothole-bestYolov8s.pt")
+VARSAYILAN_VIDEO = os.path.join(PROJE_DIZINI, "videoplayback.mp4")
 
-# Model sınıf isimlerini Türkçe standart etikete dönüştürme haritası
-SINIF_ETIKET_HARITASI = {
-    "Cukur": "Cukur",
-    "pothole": "Cukur",
-    "0": "Cukur",
-    "object": "Yol Hasari",
-}
+# Değerler `python degerlendir.py` ile testler/veri/etiketler.json üzerinde seçildi.
+GUVEN_ESIGI = 0.20
+IOU_ESIGI = 0.45
+GIRIS_COZUNURLUK = 800
 
-# ── Kaynak (Kamera / Video) Ayarları ────────────────────────────
-ADAY_VIDEOLAR = [
-    os.path.join(PROJE_DIZINI, "videoplayback.mp4"),
-    os.path.join(PROJE_DIZINI, "video2.mp4"),
-    os.path.join(PROJE_DIZINI, "Pothole_Detection_YOLOv8", "assets", "final.mp4"),
-]
+# ── Yol bölgesi ve kamera geometrisi ───────────────────────────
+YOL_UST_SINIR_ORANI = 0.45   # bunun üstü (ufuk, gökyüzü) taranmaz
+YOL_ALT_SINIR_ORANI = 0.89   # bunun altı (kaput, altyazı) taranmaz
+YOL_UST_YARI_GENISLIK = 0.36  # ufka yakın kısımda ortadan sağa/sola (görüntü genişliği oranı)
+UFUK_ORANI = 0.39            # ufuk çizgisinin yüksekliği; kameraya göre ayarlanır (--ufuk)
+KAMERA_YUKSEKLIGI_M = 1.30   # kameranın yoldan yüksekliği (--kamera-yuksekligi)
+YATAY_GORUS_ACISI = 90.0
 
-VARSAYILAN_VIDEO = next((v for v in ADAY_VIDEOLAR if os.path.exists(v)), ADAY_VIDEOLAR[0])
-VARSAYILAN_KAMERA_ID = 0
+MIN_KUTU_GENISLIK = 6        # 640 px genişliğe göre
+MIN_KUTU_YUKSEKLIK = 3
+MAKS_KUTU_GENISLIK_ORANI = 0.42
+MAKS_KUTU_YUKSEKLIK_ORANI = 0.35
 
-# ── Tespit, Filtreleme ve Takip Parametreleri ───────────────────
-GUVEN_ESIGI = 0.26          # Minimum güven skoru (confidence threshold)
-IOU_ESIGI = 0.45            # NMS IoU eşiği
-GIRIS_COZUNURLUK = 640      # YOLO inference görüntü boyutu (imgsz)
+# ── Takip ve doğrulama ─────────────────────────────────────────
+ONAY_KARE_SAYISI = 3           # bir çukurun sayılması için en az kaç karede görülmeli
+HIZLI_ONAY_GUVEN = 0.45        # bu güvenin üstünde 2 kare yeterli
+TAKIP_KAYIP_KARE_SINIRI = 30   # onaylı iz bu kadar kare görünmezse kapanır
+ADAY_KAYIP_KARE_SINIRI = 6
 
-# ROI (Region of Interest - Yol Alanı) ve Kutu Boyutu Filtreleri
-YOL_UST_SINIR_ORANI = 0.42  # Ekranın üst %42'lik gökyüzü/ufuk/uzak araç kısmını filtrele
-YOL_ALT_SINIR_ORANI = 0.86  # Ekranın alt %14'lük araç kaputu/torpido/altyazı kısmını filtrele
-YOL_YAN_SINIR_ORANI = 0.14  # Sol ve sağ kenardaki %14'lük kaldırım/siyah çerçeve payı
-MIN_KUTU_GENISLIK = 10      # Piksel cinsinden minimum hasar genişliği (640x360 ölçekli)
-MIN_KUTU_YUKSEKLIK = 8      # Piksel cinsinden minimum hasar yüksekliği
-MAKS_KUTU_GENISLIK_ORANI = 0.42  # Ekran genişliğine göre maksimum tekil çukur kutu oranı
-MAKS_KUTU_YUKSEKLIK_ORANI = 0.35 # Ekran yüksekliğine göre maksimum tekil çukur kutu oranı
+# Şiddet: hasarın eşdeğer çapı (metre)
+ORTA_ESIK_M = 0.30
+BUYUK_ESIK_M = 0.60
 
-# Takip (Tracking) ve Zamansal Doğrulama (Temporal Confirmation) Ayarları
-TAKIP_KAYIP_KARE_SINIRI = 28     # Kaç kare görünmezse takipten düşsün
-TAKIP_IOU_ESIGI = 0.08           # Tekilleştirme için minimum IoU
-TAKIP_MESAFE_ESIGI = 82          # Merkez/tahmini konum piksel yakınlık eşiği (640px baz)
-ONAY_KARE_SAYISI = 3             # Gürültü/anlık parazitleri elemek için minimum görülme sayısı
-ANINDA_ONAY_GUVEN_ESIGI = 0.45   # Çok yüksek güvenli tespitleri hızlı onayla
-MAKS_BELLEK_HASAR_KAYDI = 1000   # 24 saatlik kesintisiz çalışmada RAM sızıntısını önleyen üst sınır
-COGRAFI_TEKILLESTIRME_METRE = 4.0  # Aynı GPS noktasındaki mükerrer kayıtları birleştirme yarıçapı (m)
-
-# Kanıt Fotoğrafı Ayarları
-KANIT_PADDING = 90               # Kanıt fotoğrafı kırpılırken eklenecek çerçeve payı (px)
-KANIT_MIN_GENISLIK = 340         # Kanıt fotoğrafı minimum genişliği (etiketlerin kesilmemesi için)
-KANIT_MIN_YUKSEKLIK = 240        # Kanıt fotoğrafı minimum yüksekliği
-
-# ── Raporlama, CBS ve Veritabanı Dosya Yolları ──────────────────
-ANA_HASAR_RAPORU_JSON = os.path.join(PROJE_DIZINI, "hasar_raporu.json")
-DETAYLI_HASAR_RAPORU_CSV = os.path.join(RAPORLAR_DIZINI, "hasar_raporu.csv")
-MODEL_KIYASLAMA_RAPORU_JSON = os.path.join(RAPORLAR_DIZINI, "model_karsilastirma.json")
-VERITABANI_YOLU = os.path.join(RAPORLAR_DIZINI, "abb_yol_hasar.db")
-KURUMSAL_RAPOR_HTML = os.path.join(RAPORLAR_DIZINI, "kurumsal_saha_raporu.html")
-GEOJSON_RAPOR_YOLU = os.path.join(RAPORLAR_DIZINI, "hasar_haritasi.geojson")
-KML_RAPOR_YOLU = os.path.join(RAPORLAR_DIZINI, "hasar_haritasi.kml")
-SAGLIK_RAPOR_JSON = os.path.join(RAPORLAR_DIZINI, "sistem_saglik.json")
-SAGLIK_LOG_YOLU = os.path.join(RAPORLAR_DIZINI, "sistem_saglik.log")
+COGRAFI_TEKILLESTIRME_METRE = 4.0  # gerçek GPS'te bu yarıçaptaki kayıt aynı çukurdur
 WEB_PANEL_PORT = 8080
 
 
 def klasorleri_hazirla():
-    """Gerekli çıktı ve rapor dizinlerini oluşturur."""
-    for dizin in (WEIGHTS_DIZINI, KANITLAR_DIZINI, RAPORLAR_DIZINI, CIKTILAR_DIZINI):
+    for dizin in (VERI_DIZINI, KANITLAR_DIZINI, RAPORLAR_DIZINI, CIKTILAR_DIZINI):
         os.makedirs(dizin, exist_ok=True)
+
+
+def sayi(deger, basamak=0):
+    """Türkçe sayı biçimi: 59.512 ya da 135,7."""
+    return f"{deger:,.{basamak}f}".translate(str.maketrans(",.", ".,"))
+
+
+def atomik_yaz(yol, veri):
+    """Okuyan taraf yarım dosya görmesin: önce geçici dosyaya yaz, sonra değiştir."""
+    if isinstance(veri, str):
+        veri = veri.encode("utf-8")
+    os.makedirs(os.path.dirname(os.path.abspath(yol)), exist_ok=True)
+    gecici = f"{yol}.{os.getpid()}.tmp"
+    with open(gecici, "wb") as f:
+        f.write(veri)
+    for deneme in range(5):
+        try:
+            os.replace(gecici, yol)
+            return
+        except PermissionError:  # Windows: dosya o an okunuyor olabilir
+            if deneme == 4:
+                raise
+            import time
+
+            time.sleep(0.05)
 
 
 if __name__ == "__main__":
     klasorleri_hazirla()
-    print(f"[BİLGİ] Proje Dizini    : {PROJE_DIZINI}")
-    print(f"[BİLGİ] Varsayılan Model: {VARSAYILAN_MODEL}")
-    print(f"[BİLGİ] Varsayılan Video: {VARSAYILAN_VIDEO}")
+    print(f"[BİLGİ] Proje dizini : {PROJE_DIZINI}")
+    print(f"[BİLGİ] Veri dizini  : {VERI_DIZINI}")
+    print(f"[BİLGİ] Model        : {VARSAYILAN_MODEL}")
+    print(f"[BİLGİ] Örnek video  : {VARSAYILAN_VIDEO}")
