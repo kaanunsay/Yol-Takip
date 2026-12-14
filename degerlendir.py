@@ -82,7 +82,7 @@ def takipli_olc(kumeler, motor, video=None):
         n += 1
         motor.kare_isle(kare, n, cizim_yap=False)
         if n in istenen:
-            anlik[n] = [(list(iz.kutu), iz) for iz in motor.takipci.izler if iz.kayip <= 6]
+            anlik[n] = [([v * motor.olcek for v in iz.kutu], iz) for iz in motor.takipci.izler if iz.kayip <= 6]
     cap.release()
     sonuc = {}
     for ad, etiketler in kumeler.items():

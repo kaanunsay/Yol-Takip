@@ -12,6 +12,19 @@ import config
 from geometri import io_min, iou, merkez, merkez_mesafesi
 
 
+def makul_hareket(H, bolge):
+    """Yol bölgesi tek karede tersyüz olmamalı ve alanı aşırı değişmemeli.
+
+    (H'nin sol üst 2x2 determinantı perspektif yüzünden bunu ölçmez; normal
+    sürüş hareketlerini de reddediyordu.)
+    """
+    x1, y1, x2, y2 = bolge
+    koseler = np.float32([[x1, y1], [x2, y1], [x2, y2], [x1, y2]]).reshape(-1, 1, 2)
+    yeni = cv2.perspectiveTransform(koseler, H).astype(np.float32)
+    oran = cv2.contourArea(yeni) / max(1.0, float((x2 - x1) * (y2 - y1)))
+    return bool(cv2.isContourConvex(yeni)) and 0.6 < oran < 2.5
+
+
 class YolHareketi:
     def __init__(self):
         self.onceki = None
@@ -40,9 +53,7 @@ class YolHareketi:
         H, ic = cv2.findHomography(p0[iyi], p1[iyi], cv2.RANSAC, 2.0)
         if H is None or ic is None or ic.sum() < 10:
             return None
-        if not 0.8 < np.linalg.det(H[:2, :2]) < 1.3:
-            return None
-        return H
+        return H if makul_hareket(H, bolge) else None
 
 
 def kutu_tasi(kutu, H):

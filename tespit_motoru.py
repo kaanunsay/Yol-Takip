@@ -10,6 +10,7 @@ import numpy as np
 
 import config
 import geometri
+from goruntu import iyilestir
 from muhendislik_analizi import MuhendislikAnalizcisi
 from takip import Takipci, YolHareketi
 
@@ -93,6 +94,7 @@ class TespitMotoru:
         self.hareket.sifirla()
         self.tum_hasarlar = {}
         self.toplam_hasar_sayaci = 0
+        self.olcek = 1.0  # kare genişliği / 640; izler 640'a göre tutulur
         self.islenen_kare_sayisi = 0
         self.toplam_ham_tespit = 0
         self.elenen_roi_sayisi = 0
@@ -145,6 +147,7 @@ class TespitMotoru:
         h, w = kare.shape[:2]
         aktif = aktif or geometri.aktif_yatay_sinirlar(kare) or (0, w)
         x0 = aktif[0]
+        kare, _ = iyilestir(kare, aktif)
         sonuc = self.model.predict(
             source=kare[:, aktif[0]:aktif[1]],
             conf=self.guven_esigi,
@@ -183,7 +186,7 @@ class TespitMotoru:
         """Kameraya en yakın gözlemlerin medyanı (uzaktaki ölçüm güvenilmez)."""
         yakin = sorted(iz.gozlemler, key=lambda g: g[1][3], reverse=True)
         yakin = yakin[: max(1, (len(yakin) + 1) // 2)]
-        olculer = [duzlem.olcu(g[1]) for g in yakin]
+        olculer = [duzlem.olcu([v * self.olcek for v in g[1]]) for g in yakin]
         g = float(np.median([o[0] for o in olculer]))
         u = float(np.median([o[1] for o in olculer]))
         return round(g, 2), round(u, 2)
@@ -199,8 +202,14 @@ class TespitMotoru:
         aktif = self._aktif.guncelle(kare)
         ust, alt = int(h * self.yol_ust_sinir_orani), int(h * self.yol_alt_sinir_orani)
 
-        H = self.hareket.guncelle(kare, (aktif[0], ust, aktif[1], alt))
-        gorunen = self.takipci.guncelle(self.ham_tespit(kare, aktif), H, kare_no, alt)
+        # Hareket ve takip 640 piksel genişliğe indirgenmiş koordinatlarda yapılır;
+        # piksel eşikleri böylece her çözünürlükte aynı anlama gelir.
+        self.olcek = olcek = w / 640.0
+        kucuk = kare if w == 640 else cv2.resize(kare, (640, int(round(h / olcek))), interpolation=cv2.INTER_AREA)
+        bolge = tuple(int(v / olcek) for v in (aktif[0], ust, aktif[1], alt))
+        H = self.hareket.guncelle(iyilestir(kucuk, (bolge[0], bolge[2]))[0], bolge)
+        tespit = [([v / olcek for v in k], guven, tur) for k, guven, tur in self.ham_tespit(kare, aktif)]
+        gorunen = self.takipci.guncelle(tespit, H, kare_no, alt / olcek)
 
         duzlem = geometri.YerDuzlemi(aktif[1] - aktif[0], h, self.ufuk_orani, self.kamera_yuksekligi)
         zaman = time.strftime("%Y-%m-%d %H:%M:%S")
@@ -215,7 +224,7 @@ class TespitMotoru:
                 self.toplam_hasar_sayaci += 1
                 iz.hasar_id = self.toplam_hasar_sayaci
 
-            kutu = [int(round(v)) for v in iz.kutu]
+            kutu = [int(round(v * olcek)) for v in iz.kutu]
             genislik_m, uzunluk_m = self._olc(iz, duzlem)
             siddet = geometri.siddet_sinifi(genislik_m, uzunluk_m)
             alan_px = max(1, (kutu[2] - kutu[0]) * (kutu[3] - kutu[1]))
@@ -253,7 +262,7 @@ class TespitMotoru:
                 guncellenen.append(t)
 
         # Onay anındaki karede görünen her şey (yeniden eğitim etiketi taslağı için).
-        kare_kutulari = [(iz.hasar_id if iz.onayli else None, [int(round(v)) for v in iz.kutu]) for iz in gorunen]
+        kare_kutulari = [(iz.hasar_id if iz.onayli else None, [int(round(v * olcek)) for v in iz.kutu]) for iz in gorunen]
         for t in yeni:
             t["kare_kutulari"] = kare_kutulari
 

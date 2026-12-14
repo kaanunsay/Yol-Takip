@@ -87,6 +87,23 @@ python degerlendir.py --takipli    # tüm video, takiple
 - Etiketleri insan değil, bir yapay zekâ (Claude) gözle işaretledi. Silik lekeler puanlanmadı. Güvenmeden önce bir insan kontrol etmeli.
 - `--hassas` seçeneği doğrulama kümesine bakılarak seçildi, dolayısıyla onun satırı da biraz iyimserdir.
 
+### Zor koşullar
+
+Aynı videonun bilgisayarda bozulmuş kopyalarında, takiple bulunan çukur sayısı (normal mod):
+
+| Koşul | Ayar (20) | Doğrulama (23) |
+| --- | :---: | :---: |
+| Olduğu gibi | 20 | 17 |
+| 720p ve 1080p'ye büyütülmüş | 20 | 17 |
+| Parlaklık %40 | 20 | 17 |
+| Parlaklık %20 | 18 | 16 |
+| Kumlu (gürültü sapması 8) | 17 | 17 |
+| Hafif bulanık | 19 | 14 |
+| Araç 2 kat hızlı (her 2. kare) | 18 | 16 |
+| Araç 3 kat hızlı (her 3. kare) | 16 | 13 |
+
+Bunlar yapay bozulmalardır: gerçek gece, yağmur ya da büyütülmemiş 1080p çekim sınanmadı. Karanlık ve kumlu görüntü otomatik olarak aydınlatılır ve süzülür; çok karanlıkta güçlü gürültü birleşirse sistem yine hiçbir şey bulamaz. **Hızlı gidiş en belirgin zayıflıktır:** bu kameranın ayarında aracı yavaş sürün ya da saniyede daha çok kare çeken kamera kullanın.
+
 ### Hassas mod
 
 Kayıtlı videolar için `--hassas` kullanın: çok ölçekli çıkarım daha çok çukur bulur ama yaklaşık 3 kat yavaştır (Apple Silicon'da ~11 FPS), canlı kameraya yetişmez. Aynı videoyu önce normal, sonra hassas işlemek kayıtları çoğaltmaz.
@@ -133,6 +150,7 @@ Bunun için her yeni kayıtta çizimsiz karenin tamamı `veri/kareler/` altında
 | `tespit_motoru.py` | Model, yol bölgesi filtresi, ölçüm |
 | `takip.py` | Optik akışla araç hareketini telafi eden takip |
 | `geometri.py` | Kutu işlemleri ve piksel → metre |
+| `goruntu.py` | Karanlık ve kumlu görüntü için ön işlem |
 | `veritabani.py`, `raporlama.py` | Kayıt, kanıt fotoğrafı, dosya raporları |
 | `telemetri_ve_alarm.py` | GPS kaynakları, büyük çukur alarmı |
 | `web_panel.py`, `web/panel.html` | Harita, canlı görüntü, iş emirleri |
