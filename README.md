@@ -181,3 +181,11 @@ python test_sistem.py
 ```
 
 Testler geçici bir klasörde çalışır, `veri/` klasörüne dokunmaz. ultralytics kurulu değilse yalnızca gerçek model testi atlanır.
+
+## Model eğitimi ve sunum
+
+- [`araclar/colab/`](araclar/colab/README.md): ücretsiz bulut GPU'sunda eğitim not defterleri
+- [`araclar/rdd_hazirla.py`](araclar/rdd_hazirla.py): RDD2022'den çukur veri seti
+- [`docs/egitim_sonuclari.md`](docs/egitim_sonuclari.md): eğitim ve karşılaştırma sonuçları
+- [`sunum/`](sunum/README.md): belediyeye yönelik etkileşimli sunum sayfası
+- [`araclar/sunum_video.py`](araclar/sunum_video.py): videoyu işleyip kutulu çıktı ve zaman listesi üretir

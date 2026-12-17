@@ -12,3 +12,6 @@ veri/
 *.db-wal
 
 Pothole_Detection_YOLOv8/
+
+# Sunum videosu (kendi videonuzdan üretilir)
+sunum/video/

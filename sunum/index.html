@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yol hasarı tespiti sunumu</title>
+<meta name="claude:search" content="Araç kamerasından çukur tespiti için etkileşimli bir pilot teklifi sunumu. Canlandırılmış bir yol sahnesi, güven eşiği kaydırıcılı tespit denemesi, eğitim grafiği ve pilot planı içerir. Koyu asfalt ve sarı şerit görünümlü.">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--asfalt:#111315;--zemin:#1b1f23;--boya:#eef0ec;--soluk:#9aa3aa;--sari:#ffc21a;--kacan:#ff6b5e;
+--baslik:'Barlow Condensed','Arial Narrow',sans-serif;--metin:'Barlow',system-ui,sans-serif;color-scheme:dark}
+/* tam ekran bölümler; her bölüm tek fikir ve bir etkileşim */
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;scroll-snap-type:y proximity}
+body{background:var(--asfalt);color:var(--boya);font:500 clamp(16px,1.35vw,20px)/1.55 var(--metin)}
+section{min-height:100vh;scroll-snap-align:start;display:flex;flex-direction:column;justify-content:center;gap:28px;padding:64px max(20px,7vw);position:relative}
+section:nth-of-type(even){background:var(--zemin)}
+h1,h2,h3,.rakam{font-family:var(--baslik);line-height:1.02;text-wrap:balance}
+h1{font-size:clamp(48px,8vw,128px);font-weight:800}
+h2{font-size:clamp(36px,5vw,76px);font-weight:700}
+h3{font-size:clamp(24px,2.2vw,32px);font-weight:700}
+p{max-width:62ch}
+.soluk{color:var(--soluk)}
+.not{font-size:14px;color:var(--soluk)}
+button{font:600 1em var(--metin);color:var(--boya);background:transparent;border:2px solid #3a4148;border-radius:10px;padding:12px 18px;cursor:pointer;transition:border-color .2s,background .2s,transform .2s}
+button:hover{border-color:var(--sari);transform:translateY(-2px)}
+button[aria-pressed=true]{background:var(--sari);border-color:var(--sari);color:#111}
+:focus-visible{outline:3px solid var(--sari);outline-offset:3px}
+.sira{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.sutun{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:40px;align-items:center}
+#giris{padding:0;justify-content:flex-start;overflow:hidden}
+#yol{position:absolute;inset:0;width:100%;height:100%}
+.ust{position:relative;padding:8vh max(20px,7vw) 0;display:flex;flex-direction:column;gap:18px}
+#giris h1{font-size:clamp(44px,6.6vw,104px)}
+#giris button{background:#111315cc}
+.etiket{position:absolute;top:18px;right:20px;font-size:13px;color:#dfe3e6;background:#000a;padding:4px 10px;border-radius:6px}
+.detay{border-left:8px solid var(--sari);padding:8px 0 8px 24px;min-height:130px}
+.rakam{font-size:clamp(56px,7vw,112px);font-weight:800;color:var(--sari);font-variant-numeric:tabular-nums}
+#sahne{width:100%;max-width:640px;aspect-ratio:1;border-radius:14px;display:block;background:#000}
+input[type=range]{width:100%;accent-color:var(--sari);height:32px}
+label{font-weight:600}
+.sayac{display:flex;gap:36px;flex-wrap:wrap}
+.sayac b{display:block;font:800 64px/1 var(--baslik);font-variant-numeric:tabular-nums}
+#grafik{width:100%;height:auto;touch-action:pan-y}
+#grafik text{fill:var(--soluk);font:500 16px var(--metin)}
+.liste{list-style:none;display:flex;flex-direction:column;gap:12px}
+.liste li{padding-left:28px;position:relative}
+.liste li::before{content:"";position:absolute;left:0;top:.65em;width:14px;height:5px;background:var(--sari)}
+#noktalar{position:fixed;right:14px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:10px;z-index:5}
+#noktalar button{width:12px;height:12px;padding:0;border-radius:50%;background:#59626a;border:0}
+#noktalar button[aria-current=true]{background:var(--sari);height:28px;border-radius:6px}
+#tam{position:fixed;left:14px;bottom:14px;z-index:5;font-size:13px;padding:6px 12px;background:#000a}
+
+#video .cerceve{position:relative;width:100%;max-width:880px}
+#oynat{width:100%;aspect-ratio:16/9;background:#000;border-radius:14px;display:block}
+#serit{position:relative;height:36px;margin-top:10px;background:#0c0e10;border-radius:8px}
+#serit button{position:absolute;top:6px;width:6px;height:24px;padding:0;border:0;border-radius:3px;background:#ffc21a;transform:translateX(-3px)}
+#serit button.buyuk{background:#ff4d4d}#serit button.orta{background:#ff9a2e}
+#serit button:hover{transform:translateX(-3px) scaleY(1.2)}
+#imlec{position:absolute;top:0;bottom:0;width:2px;background:#fff;pointer-events:none}
+.ipucu{display:flex;gap:16px;font-size:14px;color:var(--soluk);flex-wrap:wrap}
+.ipucu i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+@media (max-width:600px){#noktalar{display:none}}
+</style>
+</head>
+<body>
+<nav id="noktalar" aria-label="Bölümler"></nav>
+<button id="tam">Tam ekran</button>
+
+<section id="giris">
+<canvas id="yol" aria-label="Yolda ilerleyen araç görüşünde çukurların işaretlendiği canlandırma"></canvas>
+<span class="etiket">Canlandırma</span>
+<div class="ust">
+<h1>Yol Hasarı Tespit ve Takip Sistemi</h1>
+<p>Araç kamerası görüntülerinden çukur tespiti, haritalama ve onarım takibi. [Belediye adı] pilot uygulama önerisi.</p>
+<div class="sira"><button data-git="deneme">Tespit örneklerini inceleyin</button><button data-git="teklif">Pilot önerisine geçin</button></div>
+</div>
+</section>
+
+<section id="nasil">
+<h2>Çalışma akışı</h2>
+<p class="soluk">Belediye araçları aynı güzergâhlardan her gün geçer. Adımlara tıklayarak ayrıntıları inceleyebilirsiniz.</p>
+<div class="sira" id="adimlar"></div>
+<div class="detay" aria-live="polite"><h3 id="ab"></h3><p id="am"></p></div>
+</section>
+
+<section id="deneme">
+<h2>Tespit örnekleri</h2>
+<div class="sutun">
+<canvas id="sahne" width="900" height="900" aria-label="Seçili yol görüntüsü ve modelin işaretlediği çukurlar"></canvas>
+<div style="display:flex;flex-direction:column;gap:24px">
+<div class="sira" id="secim" aria-label="Görüntü seç"></div>
+<div><label for="esik">Güven eşiği: <span id="ev">%30</span></label>
+<input id="esik" type="range" min="5" max="85" value="30">
+<p class="not">Eşik düşürüldüğünde daha fazla çukur bulunur, yanlış alarm sayısı da artar.</p></div>
+<div class="sayac" aria-live="polite">
+<div><b id="sb" style="color:var(--sari)">0</b>bulundu</div>
+<div><b id="sk" style="color:var(--kacan)">0</b>kaçırıldı</div>
+<div><b id="sy">0</b>yanlış alarm</div></div>
+<div class="sira"><button id="gercek" aria-pressed="false">Kaçırılanları göster</button></div>
+<p class="not">Sarı kutular model tespitidir. Görüntüler eğitimde kullanılmamıştır; örnekler bir seçkidir. Veri: RDD2022, CC BY-SA 4.0.</p>
+</div></div>
+</section>
+
+<section id="video">
+<h2>Video üzerinde tespit</h2>
+<div class="sutun" style="align-items:start">
+<div class="cerceve">
+<video id="oynat" src="video/tespit.mp4" controls muted playsinline preload="metadata" aria-label="Modelin sokak videosunda işaretlediği çukurlar"></video>
+<div id="serit" aria-label="Videoda çukur bulunan anlar"><div id="imlec"></div></div>
+<div class="ipucu"><span><i style="background:#ffc21a"></i>Küçük</span><span><i style="background:#ff9a2e"></i>Orta</span><span><i style="background:#ff4d4d"></i>Büyük</span><span>Çubuğa tıklayarak ilgili ana geçebilirsiniz.</span></div>
+</div>
+<div style="display:flex;flex-direction:column;gap:24px">
+<div class="sayac" aria-live="off"><div><b id="vs" style="color:var(--sari)">0</b>tespit (şu ana kadar)</div><div><b id="vt">0</b>toplam</div></div>
+<div class="sira" id="anlar" aria-label="Öne çıkan anlar"></div>
+<p>Her kutunun üzerinde çukur numarası, tahmini boyut ve model güven oranı yer alır. Takip sayesinde aynı çukur bir kez sayılır.</p>
+</div></div>
+</section>
+
+<section id="veri">
+<h2>Eğitim verisi</h2>
+<div class="sutun">
+<div><p class="rakam" data-say="3649">3.649</p><p>yol görüntüsü</p></div>
+<div><p class="rakam" data-say="5430">5.430</p><p>işaretli çukur</p></div>
+<div><p class="rakam" data-say="100">100</p><p>eğitim turu</p></div>
+<div><p class="rakam" data-say="11">11</p><p>milyon parametre</p></div>
+</div>
+<p>Farklı ülkelerden toplanmış, farklı yol ve ışık koşullarındaki görüntülerle eğitildi.</p>
+</section>
+
+<section id="sonuc">
+<h2>Eğitim sürecinde başarım</h2>
+<div class="sutun">
+<div><svg id="grafik" viewBox="0 0 640 360" role="img" aria-label="mAP50 değerinin 100 turda düşük değerden yaklaşık 0,55’e yükselişi"></svg>
+<label for="tur">Eğitim turu: <span id="tv">100</span></label>
+<input id="tur" type="range" min="1" max="100" value="100"></div>
+<div><p class="rakam" id="map">0,53</p><p>mAP50, eğitimde kullanılmayan 364 yol görüntüsünde. En iyi turun ağırlıkları ayrıca ölçüldü: 0,55.</p>
+<p class="not" style="margin-top:16px">mAP50 bir doğruluk yüzdesi değildir. Kesinlik 0,61, yakalama 0,51 olarak ölçülmüştür. En iyi tur aynı görüntülerle seçildiği için sonuç biraz iyimserdir.</p></div>
+</div>
+</section>
+
+<section id="pilot">
+<h2>Pilot uygulama planı</h2>
+<p>Asfalt yapısı, ışık ve kamera açısı şehirden şehre değişir. Modelin şehrinize uyarlanması için dört adımlı bir pilot uygulama öneriyoruz.</p>
+<div class="sira" id="plan"></div>
+<div class="detay" aria-live="polite"><h3 id="pb"></h3><p id="pm"></p></div>
+<p class="not">Süre: [__ hafta]. Başarı ölçütleri pilot başlamadan önce birlikte belirlenir.</p>
+</section>
+
+<section id="kvkk">
+<h2>Kişisel verilerin korunması</h2>
+<ul class="liste">
+<li>Yüz ve plakaların otomatik bulanıklaştırılması, pilot başlamadan önce sisteme eklenecektir.</li>
+<li>Görüntüler [saklanacağı yer] üzerinde saklanır, erişim yetkili personelle sınırlıdır.</li>
+<li>Ham görüntüler pilot sonunda [__ gün] içinde silinir.</li>
+<li>Uygulama esasları belediyenizin hukuk birimiyle birlikte belirlenir.</li>
+</ul>
+</section>
+
+<section id="teklif">
+<h2>Öneri: otobüs kameralarıyla şehrinize özel eğitim</h2>
+<div class="sutun" style="align-items:start">
+<div><h3>Belediyeden beklenen</h3><ul class="liste"><li>2–3 otobüs hattının kamera kaydı</li><li>Konum (GPS) verisi</li><li>Fen İşleri biriminden bir irtibat kişisi</li></ul></div>
+<div><h3>Sunulacak hizmet</h3><ul class="liste"><li>Şehrinize özel eğitilmiş model</li><li>Hasar haritası ve iş listesi</li><li>Ölçülmüş başarım raporu</li></ul></div>
+</div>
+<p>[Ad Soyad] · [e-posta] · [telefon] · Pilot bedeli: [__]</p>
+</section>
+
+<script>
+const V={"ornek":[{"ulke":"Hindistan","tahmin":[[0.5884,0.7348,0.6914,0.7925,0.738],[0.407,0.6667,0.451,0.6955,0.609],[0.6955,0.7365,0.7468,0.7822,0.063]],"etiket":[[0.5917,0.7403,0.6889,0.7903],[0.4125,0.6653,0.4542,0.7],[0.6903,0.7306,0.7528,0.7861]]},{"ulke":"Hindistan","tahmin":[[0.4977,0.6213,0.5705,0.6735,0.77],[0.1156,0.6546,0.2906,0.7187,0.699],[0.7178,0.6625,0.8703,0.7379,0.624],[0.7202,0.7038,0.7628,0.731,0.57],[0.5775,0.7268,0.6121,0.7566,0.509],[0.0,0.7543,0.409,0.9321,0.465],[0.2934,0.8055,0.3913,0.8441,0.395],[0.3212,0.6417,0.4757,0.7187,0.268],[0.1075,0.9102,0.2087,0.9989,0.222],[0.8555,0.7423,0.9984,0.8479,0.216],[0.0,0.8871,0.0802,0.9987,0.174],[0.0,0.8541,0.067,0.9683,0.162],[0.4921,0.7004,0.5584,0.7318,0.158],[0.0938,0.9014,0.3176,0.9997,0.117],[0.4229,0.6379,0.4759,0.7008,0.097],[0.0004,0.8981,0.156,0.9995,0.074],[0.117,0.7746,0.2138,0.8116,0.059]],"etiket":[[0.7319,0.6514,0.7986,0.6958],[0.1319,0.6597,0.2833,0.7042],[0.2847,0.8056,0.3903,0.8514],[0.3583,0.6528,0.4667,0.7083],[0.4972,0.6278,0.5639,0.6722],[0.7944,0.6903,0.8931,0.7403],[0.7236,0.7097,0.7708,0.7389],[0.5694,0.7236,0.6167,0.7528],[0.5458,0.5639,0.6181,0.6069],[0.1319,0.7139,0.2903,0.8097],[0.0014,0.7931,0.1333,0.9333]]},{"ulke":"Japonya","tahmin":[[0.3171,0.6988,0.4123,0.7614,0.75]],"etiket":[[0.3167,0.6983,0.4017,0.7467],[0.0983,0.7083,0.23,0.7633]]},{"ulke":"Japonya","tahmin":[[0.3781,0.3345,0.5498,0.4094,0.756],[0.1372,0.3407,0.2195,0.3916,0.654]],"etiket":[[0.3662,0.333,0.5645,0.4277],[0.1367,0.332,0.2246,0.3926]]},{"ulke":"Japonya","tahmin":[[0.3896,0.8727,0.4544,0.9075,0.663],[0.6129,0.9295,0.7448,0.9911,0.34],[0.4834,0.8896,0.5612,0.9219,0.204],[0.6115,0.9557,0.7004,0.9848,0.083]],"etiket":[[0.3933,0.87,0.4583,0.9117],[0.4767,0.8917,0.5317,0.9233],[0.61,0.9467,0.6833,0.9933],[0.6817,0.9267,0.7383,0.9683]]},{"ulke":"Japonya","tahmin":[[0.3368,0.8235,0.4367,0.89,0.783],[0.8044,0.7689,0.861,0.8442,0.782],[0.6233,0.7301,0.676,0.7796,0.066]],"etiket":[[0.3433,0.8217,0.4467,0.8917],[0.8017,0.7733,0.8633,0.8433]]}],"egri":[0.4962,0.5121,0.459,0.4821,0.4995,0.4706,0.4555,0.4906,0.5084,0.4945,0.4819,0.4858,0.5011,0.4618,0.4941,0.4842,0.4948,0.5114,0.535,0.5069,0.4995,0.5159,0.5224,0.5266,0.5233,0.5077,0.5027,0.5027,0.5554,0.528,0.5384,0.534,0.5123,0.4754,0.5017,0.5302,0.527,0.5209,0.5214,0.5012,0.5147,0.5071,0.5463,0.5469,0.5284,0.5279,0.5213,0.5203,0.544,0.5533,0.5363,0.537,0.5332,0.5399,0.5464,0.5494,0.5292,0.5337,0.5179,0.5246,0.5437,0.5532,0.5425,0.5366,0.5332,0.5299,0.5389,0.5335,0.5404,0.5349,0.5577,0.5644,0.5474,0.5375,0.5421,0.5646,0.5567,0.5467,0.5281,0.5429,0.5417,0.5319,0.5359,0.5355,0.5431,0.5183,0.5306,0.545,0.5504,0.5409,0.5409,0.5356,0.5414,0.5292,0.5351,0.532,0.5355,0.534,0.5302,0.5276]};
+const $=id=>document.getElementById(id), az=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const bolumler=[...document.querySelectorAll('section')];
+const git=el=>el.scrollIntoView({behavior:az?'auto':'smooth'});
+let aktif=0;
+bolumler.forEach((s,i)=>{const b=document.createElement('button');b.setAttribute('aria-label','Bölüm '+(i+1));b.onclick=()=>git(s);$('noktalar').append(b)});
+function konum(){aktif=bolumler.reduce((e,s,i)=>Math.abs(s.getBoundingClientRect().top)<Math.abs(bolumler[e].getBoundingClientRect().top)?i:e,0);
+[...$('noktalar').children].forEach((b,i)=>b.setAttribute('aria-current',i===aktif))}
+addEventListener('scroll',konum,{passive:true});konum();
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;
+const d=['ArrowRight','PageDown'].includes(e.key)?1:['ArrowLeft','PageUp'].includes(e.key)?-1:0;
+if(d){e.preventDefault();git(bolumler[Math.max(0,Math.min(bolumler.length-1,aktif+d))])}});
+document.querySelectorAll('[data-git]').forEach(b=>b.onclick=()=>git($(b.dataset.git)));
+$('tam').onclick=()=>{const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();p?.catch(()=>{$('tam').textContent='Tam ekran açılamadı'})};
+
+function secenekler(kap,adlar,sec){adlar.forEach((a,i)=>{const b=document.createElement('button');b.textContent=a;b.onclick=()=>{isaretle(i);sec(i)};$(kap).append(b)});
+const isaretle=i=>[...$(kap).children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));isaretle(0);sec(0)}
+const A=[['Kamera','Otobüs ya da araç kamerasının görüntüsü, canlı ya da kayıttan alınır.'],['Tespit','Model karedeki çukurları işaretler. Takip sayesinde aynı çukur bir kez sayılır.'],
+['Konum','GPS ile aracın konumu kayda eklenir. Hasar birkaç metre ileride olabilir. Canlı GPS henüz gerçek alıcıyla sınanmadı.'],
+['İş listesi','Web panelinde harita, kanıt fotoğrafı ve onarım durumu görünür. Yanlış alarm tek tuşla ayrılır.'],['Onarım kontrolü','Onarıldı denen yerde yeniden hasar görülürse kayıt “tekrar” olarak işaretlenir.']];
+secenekler('adimlar',A.map((a,i)=>(i+1)+'. '+a[0]),i=>{$('ab').textContent=A[i][0];$('am').textContent=A[i][1]});
+const P=[['Görüntü','2–3 otobüs hattından kamera kaydı ve konum bilgisi toplanır.'],['Etiketleme','Sizin yollarınızdaki hasarlar işaretlenir. Bir bölümü yalnızca test için ayrılır.'],
+['Eğitim','Model, şehrinizin görüntüleri eklenerek yeniden eğitilir.'],['Rapor','Ayrılan görüntülerde bulunan, kaçan ve yanlış alarm sayıları size sunulur.']];
+secenekler('plan',P.map((a,i)=>(i+1)+'. '+a[0]),i=>{$('pb').textContent=P[i][0];$('pm').textContent=P[i][1]});
+
+// tespit denemesi
+const resimler=V.ornek.map((o,i)=>{const r=new Image();r.onload=()=>ciz();r.src='img/'+i+'.jpg';return r});
+let no=0,goster=false;
+const iou=(a,b)=>{const w=Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0])),h=Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));
+const k=w*h;return k/((a[2]-a[0])*(a[3]-a[1])+(b[2]-b[0])*(b[3]-b[1])-k)};
+function ciz(){const c=$('sahne'),g=c.getContext('2d'),o=V.ornek[no],e=$('esik').value/100;
+if(resimler[no].complete&&resimler[no].naturalWidth)g.drawImage(resimler[no],0,0,900,900);
+const t=o.tahmin.filter(k=>k[4]>=e).sort((a,b)=>b[4]-a[4]),bulunan=new Set();let yanlis=0;
+for(const k of t){let en=-1,d=.5;o.etiket.forEach((x,i)=>{const v=iou(k,x);if(!bulunan.has(i)&&v>=d){d=v;en=i}});en<0?yanlis++:bulunan.add(en);
+g.strokeStyle='#ffc21a';g.lineWidth=5;g.strokeRect(k[0]*900,k[1]*900,(k[2]-k[0])*900,(k[3]-k[1])*900);
+g.font='600 24px sans-serif';const yz='%'+Math.round(k[4]*100),y=Math.max(28,k[1]*900);g.fillStyle='#ffc21a';g.fillRect(k[0]*900-2,y-28,g.measureText(yz).width+12,28);g.fillStyle='#111';g.fillText(yz,k[0]*900+4,y-6)}
+if(goster){g.setLineDash([12,8]);g.strokeStyle='#ff6b5e';g.lineWidth=6;o.etiket.forEach((x,i)=>{if(!bulunan.has(i))g.strokeRect(x[0]*900,x[1]*900,(x[2]-x[0])*900,(x[3]-x[1])*900)});g.setLineDash([])}
+$('sb').textContent=bulunan.size;$('sk').textContent=o.etiket.length-bulunan.size;$('sy').textContent=yanlis;$('ev').textContent='%'+$('esik').value}
+$('esik').oninput=ciz;
+$('gercek').onclick=()=>{goster=!goster;$('gercek').setAttribute('aria-pressed',goster);ciz()};
+secenekler('secim',V.ornek.map((o,i)=>'Görüntü '+(i+1)),i=>{no=i;ciz()});
+
+// video: çukur anları
+const OL=[{"id":1,"kare":175,"sn":5.84,"siddet":"Kucuk","cm":10,"guven":26},{"id":2,"kare":421,"sn":14.05,"siddet":"Orta","cm":30,"guven":35},{"id":3,"kare":509,"sn":16.98,"siddet":"Kucuk","cm":19,"guven":32},{"id":4,"kare":635,"sn":21.19,"siddet":"Kucuk","cm":21,"guven":29},{"id":5,"kare":638,"sn":21.29,"siddet":"Orta","cm":32,"guven":28},{"id":6,"kare":640,"sn":21.35,"siddet":"Orta","cm":28,"guven":35},{"id":7,"kare":656,"sn":21.89,"siddet":"Kucuk","cm":18,"guven":26},{"id":8,"kare":656,"sn":21.89,"siddet":"Orta","cm":32,"guven":23},{"id":9,"kare":662,"sn":22.09,"siddet":"Orta","cm":44,"guven":22},{"id":10,"kare":671,"sn":22.39,"siddet":"Orta","cm":27,"guven":37},{"id":11,"kare":674,"sn":22.49,"siddet":"Kucuk","cm":19,"guven":28},{"id":12,"kare":693,"sn":23.12,"siddet":"Kucuk","cm":11,"guven":30},{"id":13,"kare":710,"sn":23.69,"siddet":"Kucuk","cm":12,"guven":35},{"id":14,"kare":733,"sn":24.46,"siddet":"Kucuk","cm":18,"guven":71},{"id":15,"kare":735,"sn":24.52,"siddet":"Kucuk","cm":22,"guven":20},{"id":16,"kare":768,"sn":25.63,"siddet":"Kucuk","cm":18,"guven":33},{"id":17,"kare":784,"sn":26.16,"siddet":"Kucuk","cm":20,"guven":36},{"id":18,"kare":803,"sn":26.79,"siddet":"Orta","cm":30,"guven":33},{"id":19,"kare":959,"sn":32.0,"siddet":"Kucuk","cm":21,"guven":27},{"id":20,"kare":991,"sn":33.07,"siddet":"Orta","cm":28,"guven":23},{"id":21,"kare":1007,"sn":33.6,"siddet":"Kucuk","cm":18,"guven":21},{"id":22,"kare":1057,"sn":35.27,"siddet":"Kucuk","cm":11,"guven":27},{"id":23,"kare":1060,"sn":35.37,"siddet":"Kucuk","cm":16,"guven":25},{"id":24,"kare":1061,"sn":35.4,"siddet":"Orta","cm":28,"guven":41},{"id":25,"kare":1064,"sn":35.5,"siddet":"Orta","cm":26,"guven":33},{"id":26,"kare":1066,"sn":35.57,"siddet":"Kucuk","cm":18,"guven":39},{"id":27,"kare":1078,"sn":35.97,"siddet":"Kucuk","cm":17,"guven":27},{"id":28,"kare":1096,"sn":36.57,"siddet":"Kucuk","cm":15,"guven":27},{"id":29,"kare":1106,"sn":36.9,"siddet":"Orta","cm":27,"guven":38},{"id":30,"kare":1115,"sn":37.2,"siddet":"Kucuk","cm":11,"guven":42},{"id":31,"kare":1118,"sn":37.3,"siddet":"Kucuk","cm":12,"guven":29},{"id":32,"kare":1121,"sn":37.4,"siddet":"Kucuk","cm":14,"guven":30},{"id":33,"kare":1124,"sn":37.5,"siddet":"Orta","cm":26,"guven":34},{"id":34,"kare":1124,"sn":37.5,"siddet":"Orta","cm":28,"guven":32},{"id":35,"kare":1131,"sn":37.74,"siddet":"Orta","cm":28,"guven":29},{"id":36,"kare":1156,"sn":38.57,"siddet":"Orta","cm":23,"guven":25},{"id":37,"kare":1157,"sn":38.61,"siddet":"Kucuk","cm":21,"guven":27},{"id":38,"kare":1157,"sn":38.61,"siddet":"Kucuk","cm":11,"guven":42},{"id":39,"kare":1174,"sn":39.17,"siddet":"Kucuk","cm":21,"guven":42},{"id":40,"kare":1185,"sn":39.54,"siddet":"Kucuk","cm":17,"guven":42},{"id":41,"kare":1192,"sn":39.77,"siddet":"Kucuk","cm":21,"guven":36},{"id":42,"kare":1237,"sn":41.27,"siddet":"Orta","cm":26,"guven":27},{"id":43,"kare":1300,"sn":43.38,"siddet":"Kucuk","cm":10,"guven":31},{"id":44,"kare":1324,"sn":44.18,"siddet":"Kucuk","cm":18,"guven":31},{"id":45,"kare":1351,"sn":45.08,"siddet":"Kucuk","cm":18,"guven":32},{"id":46,"kare":1365,"sn":45.55,"siddet":"Kucuk","cm":16,"guven":36},{"id":47,"kare":1367,"sn":45.61,"siddet":"Kucuk","cm":19,"guven":27},{"id":48,"kare":1372,"sn":45.78,"siddet":"Kucuk","cm":18,"guven":34}],vd=$('oynat');
+const ANLAR=[[3,'Küçük çukur'],[9,'Büyük çukur'],[14,'Birbirine yakın iki çukur'],[25,'Orta çukur, %78 emin'],[39,'Park etmiş araç yanında']];
+$('vt').textContent=OL.length;
+function seritCiz(){const d=vd.duration;if(!d||$('serit').dataset.hazir)return;$('serit').dataset.hazir=1;
+OL.forEach(o=>{const b=document.createElement('button');b.style.left=(o.sn/d*100)+'%';b.className=o.siddet==='Buyuk'?'buyuk':o.siddet==='Orta'?'orta':'';
+b.setAttribute('aria-label','Çukur '+o.id+', '+o.sn+'. saniye');b.onclick=()=>{vd.currentTime=Math.max(0,o.sn-1.2);vd.play()};$('serit').append(b)})}
+vd.addEventListener('loadedmetadata',seritCiz);if(vd.readyState>0)seritCiz();
+vd.addEventListener('timeupdate',()=>{$('vs').textContent=OL.filter(o=>o.sn<=vd.currentTime).length;
+if(vd.duration)$('imlec').style.left=(vd.currentTime/vd.duration*100)+'%'});
+ANLAR.forEach(([id,ad])=>{const o=OL.find(x=>x.id===id),b=document.createElement('button');b.textContent=ad+' ('+Math.round(o.sn)+' sn)';
+b.onclick=()=>{vd.currentTime=Math.max(0,o.sn-1.5);vd.play()};$('anlar').append(b)});
+new IntersectionObserver(e=>{if(!e[0].isIntersecting)vd.pause()},{threshold:.2}).observe(vd);
+
+// grafik
+const X=e=>52+(e-1)*570/99,Y=v=>310-v*290/.6, vir=v=>v.toFixed(2).replace('.',',');
+function grafik(){const t=+$('tur').value,n=V.egri.slice(0,t).map((v,i)=>X(i+1)+','+Y(v)).join(' ');
+$('grafik').innerHTML=[0,.2,.4,.6].map(v=>`<line x1="52" x2="622" y1="${Y(v)}" y2="${Y(v)}" stroke="#394046"/><text x="44" y="${Y(v)+5}" text-anchor="end">${String(v).replace('.',',')}</text>`).join('')
++[1,25,50,75,100].map(e=>`<text x="${X(e)}" y="340" text-anchor="middle">${e}</text>`).join('')
++`<polygon points="52,310 ${n} ${X(t)},310" fill="#ffc21a22"/><polyline points="${n}" fill="none" stroke="#ffc21a" stroke-width="4"/><circle cx="${X(t)}" cy="${Y(V.egri[t-1])}" r="8" fill="#ffc21a"/>`;
+$('tv').textContent=t;$('map').textContent=vir(V.egri[t-1])}
+$('tur').oninput=grafik;grafik();
+$('grafik').onpointermove=e=>{const r=$('grafik').getBoundingClientRect(),x=(e.clientX-r.left)/r.width*640;$('tur').value=Math.round((x-52)/570*99)+1;grafik()};
+
+// sayaçlar
+if(!az){const g=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;g.unobserve(e.target);const h=+e.target.dataset.say,b=performance.now();
+(function a(z){const p=Math.min(1,Math.max(0,(z-b)/1200));e.target.textContent=Math.round(h*(1-(1-p)**3)).toLocaleString('tr-TR');if(p<1)requestAnimationFrame(a)})(b)}),{threshold:.6});
+document.querySelectorAll('[data-say]').forEach(el=>g.observe(el))}
+
+// giriş canlandırması: perspektifli yol, yaklaşan çukurlar
+const c=$('yol'),g=c.getContext('2d');
+const cukur=[[.45,.2],[-.5,.55],[.15,.8],[-.2,.05]];
+let gorunur=true;new IntersectionObserver(e=>gorunur=e[0].isIntersecting).observe(c);
+function sahne(z){const w=c.width=c.clientWidth,h=c.height=c.clientHeight,u=h*.58,t=z/4200;
+const gok=g.createLinearGradient(0,0,0,u);gok.addColorStop(0,'#090d16');gok.addColorStop(1,'#2c3a52');g.fillStyle=gok;g.fillRect(0,0,w,u);
+g.fillStyle='#14181b';g.fillRect(0,u,w,h-u);
+const yx=(x,d)=>w/2+x*d*w*.62, yy=d=>u+d*(h-u);
+const dort=(x1,x2,d1,d2,r)=>{g.fillStyle=r;g.beginPath();g.moveTo(yx(x1,d1),yy(d1));g.lineTo(yx(x2,d1),yy(d1));g.lineTo(yx(x2,d2),yy(d2));g.lineTo(yx(x1,d2),yy(d2));g.fill()};
+dort(-1.15,1.15,0,1.2,'#2a2f34');dort(-1.05,-1.01,0,1.2,'#c9cdd0');dort(1.01,1.05,0,1.2,'#c9cdd0');
+for(let i=0;i<9;i++){const p=(i/9+t*1.6)%1,d=p*p*1.2;dort(-.02,.02,d,d*1.14+.004,'#ffc21a')}
+for(const [x,f] of cukur){const p=(f+t*.8)%1,d=p*p*1.2;if(d<.02)continue;const cx=yx(x,d),cy=yy(d),rx=d*w*.075,ry=rx*.34;
+g.fillStyle='#0a0b0c';g.beginPath();g.ellipse(cx,cy,rx,ry,0,0,7);g.fill();g.strokeStyle='#4a5157';g.lineWidth=2;g.stroke();
+if(d>.14&&d<.75){g.strokeStyle='#ffc21a';g.lineWidth=3;const bx=rx*1.35,by=ry*2;g.strokeRect(cx-bx,cy-by,bx*2,by*2);
+g.fillStyle='#ffc21a';g.fillRect(cx-bx,cy-by-24,70,24);g.fillStyle='#111';g.font='600 15px sans-serif';g.fillText('Çukur',cx-bx+8,cy-by-7)}}}
+let son=0;(function don(z){if(gorunur&&(!az||!son)){sahne(az?2600:z);son=1}requestAnimationFrame(don)})(0);
+addEventListener('resize',()=>son=0);
+</script>
+</body>
+</html>
