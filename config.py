@@ -36,7 +36,7 @@ KURUM_ADI = os.environ.get("YOL_KURUM_ADI", "Ankara Büyükşehir Belediyesi")
 
 # ── Model ──────────────────────────────────────────────────────
 ADAY_MODELLER = [
-    os.path.join(PROJE_DIZINI, "sikikai.pt"),
+    os.path.join(PROJE_DIZINI, "cukur_modeli.pt"),
     os.path.join(PROJE_DIZINI, "Pothole-bestYolov8s.pt"),
     os.path.join(PROJE_DIZINI, "pothole.pt"),
 ]

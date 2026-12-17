@@ -86,7 +86,7 @@ Panel varsayılan olarak yalnızca bu bilgisayardan açılır. `--host 0.0.0.0` 
 
 Örnek videodan iki etiketli küme var. **Ayar** kümesindeki (24 kare, 20 çukur) sonuçlar ayarlar orada seçildiği için iyimserdir. **Doğrulama** kümesi (başka 20 kare, 23 çukur) seçimde kullanılmadı.
 
-| `sikikai.pt` | Ayar kümesi | Doğrulama kümesi |
+| `cukur_modeli.pt` | Ayar kümesi | Doğrulama kümesi |
 | --- | :---: | :---: |
 | Tek karede bulunan | 18/20 (%90) | **13/23 (%57)** |
 | Tek karede yanlış alarm | 3 | 0 |

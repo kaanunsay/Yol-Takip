@@ -1,8 +1,9 @@
 import os
 import unittest
+import zipfile
 
 from ana_sistem import YolHasarTespitSistemi
-from araclar import egitim, kare_cikar
+from araclar import egitim, kare_cikar, rdd_hazirla
 from tespit_motoru import TespitMotoru
 from testler.ortak import SahteModel, gecici_yol, veriyi_temizle, video_yaz
 from veritabani import VeritabaniYoneticisi
@@ -42,6 +43,22 @@ class Araclar(unittest.TestCase):
                     satirlar = f.read().split("\n")
                 self.assertEqual(len(satirlar), 1)
                 self.assertLess(float(satirlar[0].split()[1]), 0.5)
+
+
+
+class Rdd(unittest.TestCase):
+    def test_yalniz_cukurlar_alinir(self):
+        veriyi_temizle()
+        xml = ("<annotation><size><width>100</width><height>50</height></size>"
+               "<object><name>{}</name><bndbox><xmin>10</xmin><ymin>10</ymin><xmax>30</xmax><ymax>20</ymax></bndbox></object></annotation>")
+        yol = gecici_yol("ulke.zip")
+        with zipfile.ZipFile(yol, "w") as z:
+            for i in range(20):
+                z.writestr(f"Ulke/train/images/r{i}.jpg", b"jpg")
+                z.writestr(f"Ulke/train/annotations/xmls/r{i}.xml", xml.format("D40" if i < 8 else "D00"))
+        hedef = gecici_yol("rdd")
+        s = rdd_hazirla.hazirla([yol], hedef)
+        self.assertEqual((s["train"] + s["val"], s["kutu"], s["bos"]), (10, 8, 2))
 
 
 if __name__ == "__main__":
